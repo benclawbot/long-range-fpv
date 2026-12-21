@@ -9,7 +9,7 @@ uniform vec2 lens;
 uniform float time;
 uniform sampler2D relief,worldHeight,coastHeight,worldColor,coastColor,sky,worldSky,coastSky;
 uniform sampler2D horizonHeight,horizonColor,horizonSky;
-uniform sampler2D outcropNear,outcropFar;
+uniform sampler2D outcropNear,outcropFar,outcropRidge;
 float elevation(sampler2D tex,vec2 uv){
   // Some GPUs round filtered RG8 channels before unpacking, causing
   // 16 m needles at byte carries. Interpolate explicitly at high precision.
@@ -25,10 +25,13 @@ float reliefAt(sampler2D tex,vec2 p,float scale){
   return dot(textureLod(tex,(p/scale+.5)/512.,0.).rg,vec2(63.75,.2490234375));
 }
 float outcrops(vec2 p,float d){
-  if(d>=320.)return 0.;
+  // Each cache covers at least seven whole tiles in every direction.
+  if(d>=1296.)return 0.;
   if(d<=36.)return reliefAt(outcropNear,p,.375);
+  if(d>=312.)return reliefAt(outcropRidge,p,6.)*(1.-smoothstep(720.,1296.,d));
   float coarse=reliefAt(outcropFar,p,1.5);
-  if(d>=75.)return coarse*(1.-smoothstep(175.,320.,d));
+  if(d>210.)return mix(coarse,reliefAt(outcropRidge,p,6.),smoothstep(210.,312.,d));
+  if(d>=75.)return coarse;
   return mix(reliefAt(outcropNear,p,.375),coarse,smoothstep(36.,75.,d));
 }
 uniform sampler2DArray mats;
@@ -71,7 +74,7 @@ float ridgeHeight(vec2 p,float footprint){
   if(y<=1.||footprint>55.)return y;
   vec2 a=vec2(p.x+.21*p.y,p.y-.21*p.x)/vec2(318.,459.);
   vec2 b=mat2(.6,.8,-.8,.6)*p/vec2(89.,117.);
-  float lod=log2(max(1.,footprint*1.35));
+  float lod=log2(max(1.,footprint*.85));
   float big=textureLod(relief,a,lod).r-.575;
   float small=textureLod(relief,b,lod*1.24).r-.575;
   y+=smoothstep(7.,53.,y)*(big*18.+small*5.6)*(1.-smoothstep(22.,55.,footprint));
@@ -128,14 +131,27 @@ vec3 aerial(vec3 rgb,vec3 delta){
 const grid=`
 layout(location=0) in vec4 vertex;
 vec2 gridPoint(vec2 origin){
-  float stepSize=vertex.z;
-  // A world vertex always collapses into the same even neighbour. This
-  // prevents a flip of the entire transition ring as the camera crosses a cell.
-  vec2 eye=origin/stepSize;
+  vec2 eye=origin/vertex.z;
   vec2 cell=floor(eye)+vertex.xy;
   vec2 dist=abs(cell-eye);
   float t=smoothstep(.66*vertex.w,vertex.w-2.,max(dist.x,dist.y));
-  return (cell-t*mod(cell,2.))*stepSize;
+  return (cell-t*mod(cell,2.))*vertex.z;
+}
+// Collapse the complete 3D edge. Sampling at a sliding horizontal
+// coordinate can pick up a different peak partway through a transition.
+float fixedHeight(vec2 p,vec2 eye){
+  return ridgeHeight(p,max(0.,(distance(p,eye)-4.)*.65/vertex.w));
+}
+vec3 terrainPoint(vec2 origin){
+  vec2 eye=origin/vertex.z;
+  vec2 cell=floor(eye)+vertex.xy;
+  vec2 dist=abs(cell-eye);
+  float t=smoothstep(.57*vertex.w,vertex.w-2.,max(dist.x,dist.y));
+  vec2 a=cell*vertex.z,b=(cell-mod(cell,2.))*vertex.z;
+  if(t==0.||all(equal(a,b)))return vec3(a.x,fixedHeight(a,origin),a.y);
+  float parent=fixedHeight(b,origin);
+  if(t==1.)return vec3(b.x,parent,b.y);
+  return mix(vec3(a.x,fixedHeight(a,origin),a.y),vec3(b.x,parent,b.y),t);
 }
 `;
 export const landVS=precision+projection+grid+`
@@ -147,11 +163,11 @@ float obstructionAt(vec2 p,float y,float span){
   return smoothstep(.012,.087,(height-y)/span-sunDir.y);
 }
 void main(){
-  vec2 p=gridPoint(camera.xz);
+  position=terrainPoint(camera.xz);
+  vec2 p=position.xz;
   float dist=distance(p,camera.xz);
   float footprint=max(0.,(dist-4.)*.65/vertex.w);
-  float y=ridgeHeight(p,footprint);
-  position=vec3(p.x,y,p.y);
+  float y=position.y;
   gl_Position=project(position);
   // Keep shared vertices in place while skipping light and slope lookups
   // on the far side of the camera or deep beneath the ocean.
@@ -241,12 +257,7 @@ void main(){
   float shore=(1.-smoothstep(3.,10.,position.y))*smoothstep(.038,.166,base.r-base.b);
   // Project cliff strata along elevation and break up repetition with crossed scales.
   vec2 uv=p+position.y*vec2(-.48,.38);
-  // Two continuous, independent displacement fields break mirrored tile
-  // boundaries. Use the same warped anchor for albedo and fine normals.
-  vec2 warp=sampleMat(uv*.00076,16.).rg-.5;
-  vec2 folds=sampleMat(vec2(anchor.x+.57*anchor.z,anchor.y)*.0032,14.).rg-.5;
-  uv+=warp*94.+folds*19.;
-  anchor+=vec3(warp.x,folds.x,warp.y)*21.+vec3(folds.y,warp.y,folds.x)*5.;
+  // All texture projections stay affine. Vary layer weights, never UVs.
   vec2 uv2=mat2(.6,.8,-.8,.6)*uv;
   vec3 color=base;
   // Break up the coarser snow line and exposed faces on the outer ranges.
@@ -273,15 +284,15 @@ void main(){
     float bare=1.-smoothstep(.40,.84,normal.y);
     vec3 ledge=sampleMat(uv*.00153+vec2(.22,.36),8.)/vec3(.431,.364,.205);
     vec3 shale=sampleMat(uv2*.0042,13.)/vec3(.308,.250,.122);
-    vec2 faceUV=vec2(dot(p,vec2(.75,.66)),position.y+p.x*.11)+warp*84.+folds*23.;
+    vec2 faceUV=vec2(dot(p,vec2(.75,.66)),position.y+p.x*.11);
     vec3 face=sampleMat(faceUV*.0038,12.)/vec3(.513,.412,.315);
     vec3 stone=mix(ledge,shale,smoothstep(.26,.52,patchiness));
-    float seams=smoothstep(.24,.47,sampleMat(uv2*.00116+warp*.24,13.).g);
+    float seams=smoothstep(.24,.47,sampleMat(uv2*.00116,13.).g);
     stone=mix(stone,face,bare*(.45+.55*seams));
     float exposed=bare*(1.-ice)*(1.-shore);
     vec3 tint=mix(vec3(.79,.88,.99),vec3(1.18,1.02,.84),smoothstep(.24,.49,patchiness));
     color*=mix(vec3(1.),tint,exposed*.82);
-    float moss=smoothstep(.23,.67,normal.y)*smoothstep(.34,.55,patchiness+folds.x*.43);
+    float moss=smoothstep(.23,.67,normal.y)*smoothstep(.34,.55,patchiness);
     color=mix(color,vec3(.29,.365,.145),moss*shelf*.58*(1.-ice));
     vec3 turf=sampleMat(uv2*.00215,9.)/vec3(.446,.382,.142);
     vec3 drift=sampleMat(uv*.0033,10.)/vec3(.528,.528,.578);
@@ -319,10 +330,17 @@ void main(){
       float closeUp=1.-smoothstep(12.,65.,d);
       if(closeUp>0.){
         // Smaller grain remains locked to the face as the camera skims it.
-        vec3 micro=sampleMat(anchor.zy*.39,12.)*triWeight.x+
-                   sampleMat(anchor.xz*.39,12.)*triWeight.y+
-                   sampleMat(anchor.xy*.39,12.)*triWeight.z;
-        rock*=mix(vec3(1.),clamp(micro/vec3(.513,.412,.315),.5,1.64),closeUp*.78);
+        mat2 turn=mat2(.8,.6,-.6,.8);
+        vec3 micro=sampleMat(turn*anchor.zy*.39,12.)*triWeight.x+
+                   sampleMat(turn*anchor.xz*.39,12.)*triWeight.y+
+                   sampleMat(turn*anchor.xy*.39,12.)*triWeight.z;
+        // A second, oblique scan breaks mirror symmetry without bending grain.
+        vec2 plane=axes.x>axes.z?anchor.zy:anchor.xy;
+        vec3 crossGrain=sampleMat(mat2(.6,-.8,.8,.6)*plane*.267+vec2(.23,.17),0.);
+        vec3 grainA=clamp(micro/vec3(.513,.412,.315),.5,1.64);
+        vec3 grainB=clamp(crossGrain/vec3(.421,.40,.368),.5,1.64);
+        float sideMask=smoothstep(.08,.48,abs(axes.x-axes.z))*steep;
+        rock*=mix(vec3(1.),mix(grainA,grainB,.49*sideMask),closeUp*.88);
         sod*=1.+(sampleMat(p*.67,9.).g-.38)*closeUp*1.14;
         frost*=1.+(sampleMat(p*.58,10.).g-.53)*closeUp*.87;
         sand*=1.+(sampleMat(p*.53,11.).g-.27)*closeUp*.92;
@@ -346,7 +364,7 @@ void main(){
   if(d<2200.){
     // Use a separate projection along the vertical for escarpments.
     vec2 top=detailNormal(uv*.0044+vec2(.22,.36),14.);
-    vec2 flank=detailNormal(vec2(dot(p,vec2(.75,.66)),position.y+p.x*.11)*.011+warp*.92+folds*.25,15.);
+    vec2 flank=detailNormal(vec2(dot(p,vec2(.75,.66)),position.y+p.x*.11)*.011,15.);
     vec2 pasture=detailNormal(uv2*.0073,16.);
     vec2 snow=detailNormal(uv*.009,17.);
     float wall=1.-smoothstep(.36,.84,n.y);
@@ -638,6 +656,10 @@ void main(){
     if(corner==0)offset+=vec2(-dir.y,dir.x)*.059;
     vec2 root=dir*.08;
     float foot=ridgeHeight(p+root,0.);
+    // Reject blades that would protrude sideways through a cliff.
+    if(abs(foot-y)>.06||abs(ridgeHeight(p+vec2(-root.y,root.x),0.)-y)>.06){
+      gl_Position=vec4(2.,2.,2.,1.);return;
+    }
     position=vec3(p.x+offset.x,foot-.12+size*top,p.y+offset.y);
     shapeNormal=vec3(dir.x,.9,dir.y);
     occlusion=.51+.8*top;
@@ -734,9 +756,7 @@ void main(){
 
 export const shadowVS=precision+grid+`
 void main(){
-  vec2 p=gridPoint(shadeCenter.xz);
-  float footprint=max(0.,(distance(p,camera.xz)-4.)*.65/vertex.w);
-  gl_Position=vec4(lightCoords(vec3(p.x,ridgeHeight(p,footprint),p.y)),1.);
+  gl_Position=vec4(lightCoords(terrainPoint(shadeCenter.xz)),1.);
 }`;
 export const depthFS=`#version 300 es
 precision highp float;

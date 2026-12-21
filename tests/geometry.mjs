@@ -85,3 +85,28 @@ for(const n of [22,24,32,44,46,66]){
   }
 }
 console.log('All land and ocean ring boundaries coincide');
+
+// Simulate approaching the same terrain from 720 m out. At shared grid
+// nodes all three caches must reconstruct exactly the same scanned rock.
+let samples=0,raised=0;
+for(const site of sites.slice(0,4)){
+  const x=6*Math.round(site.x/6),z=6*Math.round(site.z/6);
+  const sample=field=>{
+    const values=[];
+    for(let i=-10;i<=10;i++)for(let j=-10;j<=10;j++){
+      values.push(field.sample(x+i*6,z+j*6));
+    }
+    return values;
+  };
+  prepareRelief(x,z+720,ground);
+  const distant=sample(fields[2]);
+  prepareRelief(x,z+246,ground);
+  assert.deepEqual(sample(fields[1]),distant);
+  assert.deepEqual(sample(fields[2]),distant);
+  prepareRelief(x,z,ground);
+  assert.deepEqual(sample(fields[0]),distant);
+  samples+=distant.length;
+  raised+=distant.filter(h=>h>.25).length;
+}
+assert.ok(raised>20);
+console.log(samples,'shared ridge heights preserved on approach, including',raised,'raised rock samples');

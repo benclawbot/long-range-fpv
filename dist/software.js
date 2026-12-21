@@ -92,13 +92,16 @@ export function software(canvas){
     prepareRelief(ex,ez,ground);
     const surface=(x,z)=>{
       const d=Math.hypot(x-ex,z-ez);
-      if(d>550)return baseGround(x,z);
-      const y=ground(x,z);
-      if(d>=320)return mix(y,baseGround(x,z),smooth((d-320)/230));
+      if(d>=1296)return baseGround(x,z);
+      const y=d<=320?ground(x,z):d>=550?baseGround(x,z):mix(ground(x,z),baseGround(x,z),smooth((d-320)/230));
       if(y<=1)return y;
-      const relief=d<=36?fields[0].sample(x,z):d>=75?fields[1].sample(x,z):
-        mix(fields[0].sample(x,z),fields[1].sample(x,z),smooth((d-36)/39));
-      return y+relief*(1-smooth((d-175)/145))*smooth((y-1)/8);
+      let relief;
+      if(d>=312)relief=fields[2].sample(x,z)*(1-smooth((d-720)/576));
+      else if(d>210)relief=mix(fields[1].sample(x,z),fields[2].sample(x,z),smooth((d-210)/102));
+      else if(d>=75)relief=fields[1].sample(x,z);
+      else if(d<=36)relief=fields[0].sample(x,z);
+      else relief=mix(fields[0].sample(x,z),fields[1].sample(x,z),smooth((d-36)/39));
+      return y+relief*smooth((y-1)/8);
     };
     const nearWater=ex>25000&&ey<85;
     for(let layer=0;layer<(nearWater?2:1);layer++){
@@ -118,7 +121,8 @@ export function software(canvas){
             y=dx*dx+dz*dz<220*220?waveHeight(x,z,time,-ground(x,z))*clamp((220-Math.hypot(dx,dz))/110,0,1):0;
             shade[k]=clamp(y*.7,-1,1);
           }else{
-            y=surface(x,z);
+            y=t>0&&t<1&&((cx|cz)&1)?
+              mix(surface(cx*step,cz*step),surface((cx&~1)*step,(cz&~1)*step),t):surface(x,z);
           }
           const dy=y-ey;
           const distance=dx*f[0]+dy*f[1]+dz*f[2];
@@ -197,9 +201,8 @@ export function software(canvas){
         if(d<2400){
           const grassy=green-blue>25,white=blue>157,beach=y<8;
           const tex=beach?sand:white?snow:grassy?sod:rock;
-          const bend=tile(crags,x*1.1+z*.7,y*.9-z*.6)-104;
-          const detail=d<250?tile(tex,(x-y*.38)*62+bend*.63,(z+y*.74)*62-bend*.45):0;
-          const mid=tile(white?ice:grassy?meadow:cliffs,x*6-y*4+bend*.16,z*6-bend*.1);
+          const detail=d<250?tile(tex,(x-y*.38)*62,(z+y*.74)*62):0;
+          const mid=tile(white?ice:grassy?meadow:cliffs,x*6-y*4,z*6);
           const factor=1+((mid-(white?189:104))*.004)*(1-d/3300)+((detail-(beach?155:white?214:102))*.004)*clamp((255-d)/157,0,1);
           const patch=tile(crags,x*.51,z*.51);
           const fine=beach?tidal:white?drifts:grassy?pasture:patch>91?faces:scree;

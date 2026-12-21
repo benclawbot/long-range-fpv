@@ -1,7 +1,7 @@
 // Project the upper envelopes of the four source scans onto the same
 // continuous grid as the ground. No loose, intersecting cliff shells.
 export const scans=[];
-export const SIZE=512, TILE=32, PITCH=[.375,1.5];
+export const SIZE=512, TILE=32, PITCH=[.375,1.5,6];
 const clamp=x=>Math.min(1,Math.max(0,x));
 const smooth=x=>{const a=clamp(x);return a*a*(3-2*a)};
 export async function loadRocks(){
@@ -101,7 +101,7 @@ export class ReliefField{
     const tx=Math.floor(x/(TILE*this.pitch)),tz=Math.floor(z/(TILE*this.pitch));
     if(this.tx===tx&&this.tz===tz)return;
     this.tx=tx;this.tz=tz;
-    if(this.blocks.size>7500)this.blocks.clear();
+    if(this.blocks.size>(this.pitch===6?20000:7500))this.blocks.clear();
     for(let j=tz-8;j<tz+8;j++)for(let i=tx-8;i<tx+8;i++){
       const id=(j&15)*16+(i&15),prev=this.tiles[id];
       if(prev&&prev.i===i&&prev.j===j)continue;
@@ -131,7 +131,7 @@ export function rockHeight(x,z,base,surface){
 // a context restore or a jump to a custom map position.
 export function bindRelief(gl,texture,units){
   const states=fields.map((field,j)=>{
-    const key=j?'outcropFar':'outcropNear';
+    const key=['outcropNear','outcropFar','outcropRidge'][j];
     texture(key,gl.TEXTURE_2D,false);
     const target=gl.TEXTURE_2D;
     gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.REPEAT);

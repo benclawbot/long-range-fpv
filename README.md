@@ -54,7 +54,7 @@ The physics loop runs at 240 Hz. It integrates body-axis angular rates, rotor la
 
 - Terrain and ocean use nested grids. Their outside vertices line up with the next coarser ring, even when the drone crosses a grid boundary.
 - Elevation uses 1/16 m samples. The shader fetches four packed values and interpolates at high precision to avoid spikes where a byte rolls over.
-- Two moving grids sample rock scans at 0.375 m and 1.5 m spacing. Large outcrops join the ground directly. Small stones use a closed mesh with shared seams and poles.
+- Three grids sample rock scans at 0.375 m, 1.5 m and 6 m spacing. The outer grid retains the relief through 720 m before fading it out by 1,296 m. Terrain transitions interpolate between fixed 3D endpoints. Large outcrops join the ground directly. Small stones use a closed mesh with shared seams and poles.
 - Rock, vegetation, snow and sand blend with elevation, slope and ground cover. Three-axis texture projection keeps detail on vertical faces. Baked sky visibility and local sun shadows approximate indirect and direct lighting.
 - The ocean, spray and drone clearance use the same wave spectrum. Shallow troughs ease toward the seabed, leaving at least 28% of the local water depth beneath the surface. A thin layer of foam runs up the sand. [See the Crescent Bay low pass at 94 km/h, 6 m above the sea](docs/shoreline.jpg).
 - The horizon panorama, sunlight and haze follow the selected time of day. Speed increases the blur at the edges of the view.
@@ -116,4 +116,4 @@ The optional Blender script `tests/pack-rocks.py` expects the four original 1K g
 
 ## Waterfall routes
 
-Look left of the initial heading from Snow Summit, Rock Saddle, Grass Ridge and Cliff Dive. Grass Ridge has the closest cascade, about 250 m north of launch. The water follows the terrain with animated foam and plunge pools. WebGL adds spray on higher detail settings. Rock and meadow textures vary across the slopes using continuous world-space offsets.
+Look left of the initial heading from Snow Summit, Rock Saddle, Grass Ridge and Cliff Dive. Grass Ridge has the closest cascade, about 250 m north of launch. The water follows the terrain with animated foam and plunge pools. WebGL adds spray on higher detail settings. Rock and meadow textures vary across the slopes using fixed world-space projections and varying material weights.
