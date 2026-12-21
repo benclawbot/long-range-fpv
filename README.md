@@ -1,2 +1,113 @@
-# long-range-fpv
-Free-flight FPV drone simulator for mobile and desktop. Fly from Snow Summit to Crescent Bay with Acro or Assisted controls, changing light and ocean swells.
+[![Long Range FPV • Snow Summit to Crescent Bay](docs/hero.jpg)](https://long-range-fpv.benclawbot.chatgpt.site/)
+
+# Long Range FPV
+
+[**Play in your browser**](https://long-range-fpv.benclawbot.chatgpt.site/) · [Games & simulations](https://project-house.benclawbot.chatgpt.site/#/games/long-range-fpv)
+
+Choose a spot on the 32.8 × 16.4 km map and fly freely. The five numbered launches trace a possible descent from Snow Summit through Rock Saddle, Grass Ridge and Cliff Dive to Crescent Bay. Tap elsewhere on the map to create a custom launch. There are no checkpoints or timers.
+
+## In flight
+
+These are 1440 × 810 frames from the game's renderer, captured offscreen with the HUD hidden. The banner uses the original Snow Summit launch artwork.
+
+| 01 · Snow Summit | 02 · Rock Saddle |
+| --- | --- |
+| [![Snowy spine above the ocean](docs/summit.jpg)](docs/summit.jpg) | [![Approaching a rocky crest](docs/saddle.jpg)](docs/saddle.jpg) |
+| **03 · Grass Ridge, low pass** | **04 · Cliff Dive** |
+| [![A few metres above the grass](docs/grass.jpg)](docs/grass.jpg) | [![Turning toward the crescent beach](docs/cove.jpg)](docs/cove.jpg) |
+| **05 · Crescent Bay** | **Off route · Western range** |
+| [![Skimming a breaking wave](docs/surf.jpg)](docs/surf.jpg) | [![Snowfields and peaks in afternoon light](docs/range.jpg)](docs/range.jpg) |
+
+## First flight
+
+On a phone, turn to landscape for more space between the sticks. Press **Fly now** to request full screen. If the browser blocks the request, the game fills the available window and the pause menu offers another try. Tap once to enable audio if your browser pauses the score.
+
+Acro starts with forward speed. Center the right stick to stop rotating. The drone keeps its angle until you steer it back. Add throttle to hold height in a bank. For a gentler first flight, choose **Assisted** to enable self-leveling.
+
+| Input | Touch or standard gamepad | Keyboard |
+| --- | --- | --- |
+| Throttle | Left stick up and down | W / S |
+| Yaw | Left stick left and right | A / D |
+| Pitch | Right stick forward to dive | ↑ / ↓ |
+| Roll | Right stick left and right | ← / → |
+| Pause or resume | Pause or Start | P |
+| Restart at launch | Reset or Y / Triangle | R |
+| Level and hover | — | Space |
+| Choose a launch | Launch map or D-pad left and right in the menu | M in flight |
+
+Hold Shift for fine keyboard turns. Touch throttle holds its last position in Acro. A spring-centered gamepad returns to its physical center. Press a gamepad button to connect. A / Cross starts or resumes flight.
+
+## Save a setup
+
+1. Open **Flight settings → Acro rates**. Choose Long range, Cinematic, Betaflight or Freestyle, or tune the center sensitivity, maximum rotation speed and expo of each axis. Adjust throttle hover position, throttle expo and deadband. Press **Apply rates**.
+2. Adjust the camera tilt, field of view, time, blur, launch point, flight mode, graphics, frame target, telemetry, full screen, joypad and audio mix. The current setup saves automatically in this browser.
+3. Choose one of three slots and press **Save settings** for a separate snapshot. Confirm before overwriting. **Load** restores it. Loading a launch point while paused changes the next reset location.
+4. **Transfer settings** exports or imports the current setup as JSON. Choose local music again on a new device. The file stays in the original browser’s IndexedDB. Clearing site data can erase local profiles and music.
+
+## Rendering and flight model
+
+The game targets 60 FPS on mobile and desktop. Adaptive graphics adjusts resolution and can reduce sea spray under load. Choose 30 FPS for a steadier frame budget or Performance for reduced effects. Actual throughput depends on the device. CPU in the readout means WebGL 2 is unavailable and the simplified fallback is running.
+
+The physics loop runs at 240 Hz. It integrates body-axis angular rates, rotor lag, thrust, gravity and directional drag. The curve implementation follows [Betaflight Actual rates](https://betaflight.com/docs/wiki/guides/current/Rate-Calculator). The aircraft uses an approximate long-range quad model with a 4.2 to 1 thrust-to-weight ratio. The terrain and sea enforce minimum clearance. This is a free-flight simulator with no crash damage.
+
+### How the landscape holds together
+
+- Terrain and ocean use nested grids. Their outside vertices line up with the next coarser ring, even when the drone crosses a grid boundary.
+- Elevation uses 1/16 m samples. The shader fetches four packed values and interpolates at high precision to avoid spikes where a byte rolls over.
+- Two moving grids sample rock scans at 0.375 m and 1.5 m spacing. Large outcrops join the ground directly. Small stones use a closed mesh with shared seams and poles.
+- Rock, vegetation, snow and sand blend with elevation, slope and ground cover. Three-axis texture projection keeps detail on vertical faces. Baked sky visibility and local sun shadows approximate indirect and direct lighting.
+- The ocean and drone clearance use the same wave spectrum. The horizon panorama, sunlight and haze follow the selected time of day. Speed increases the blur at the edges of the view.
+
+### Code map
+
+| Area | Entry points |
+| --- | --- |
+| Menus, inputs and the render loop | [game.js](dist/game.js), [controller.js](dist/controller.js), [timing.js](dist/timing.js) |
+| Drone and environment | [world.js](dist/world.js), [dynamics.js](dist/dynamics.js), [rates.js](dist/rates.js), [ocean.js](dist/ocean.js) |
+| Rendering | [render.js](dist/render.js), [shaders.js](dist/shaders.js), [geology.js](dist/geology.js), [software.js](dist/software.js) |
+| Map, settings and audio | [map.js](dist/map.js), [settings.js](dist/settings.js), [audio.js](dist/audio.js) |
+
+## Run and test
+
+From the project root, serve the included files over HTTP. No package installation or build step is required to play.
+
+```sh
+python3 -m http.server 8000 --directory dist
+```
+
+Visit [localhost](http://localhost:8000/) in a current browser with WebGL 2 and DecompressionStream. For hosting, publish the contents of `dist/` on HTTPS and preserve the relative media paths. Opening the HTML directly from disk can block module and terrain requests.
+
+### Verification
+
+- `node tests/flight.mjs` uses Node 24 to exercise all five launches, controls, frame pacing, save slots, mesh integrity and wave clearance.
+- `node tests/geometry.mjs` checks closed edges, packed heights, terrain streaming and matched grid boundaries.
+- `python3 tests/check-shaders.py` compiles and links the seven shader programs on Linux with EGL and GLES 3.
+
+### Optional asset rebuild
+
+The map baker writes intermediate files to `/tmp`. On Linux with a C++17 compiler, OpenMP, Node.js and ImageMagick installed, the following commands replace the packaged map files.
+
+```sh
+g++ -O3 -std=c++17 -fopenmp landscape.cpp -o /tmp/fpv-landscape
+/tmp/fpv-landscape
+node pack.mjs
+```
+
+The optional Blender script `tests/pack-rocks.py` expects the four original 1K glTF files and matching binary buffers in `/tmp/geo`, named by their asset IDs. Run it with `blender -b -P tests/pack-rocks.py` from the project root.
+
+## Troubleshooting
+
+- **Silent launch** — Tap the game once to allow playback. Music, rotors and wind are enabled by default. The browser may require a gesture before starting audio or full screen.
+- **No controller input** — Press a button after connecting a standard gamepad, check the joypad setting and bring the game tab into focus.
+- **Slow frames** — Try Adaptive or Performance, or choose a 30 FPS cap. The CPU fallback uses simpler shading and has a lower performance ceiling.
+- **Missing settings** — Profiles belong to the current browser and origin. Export a setup before switching devices or clearing site data.
+
+## Credits
+
+- Barlow Condensed by the Barlow Project Authors, [SIL Open Font License 1.1](dist/media/OFL.txt).
+
+- [Snowline to Surf](https://suno.com/song/96208a49-1759-48d9-9bc0-4d1f5ffa2f06), take two by xen_masta on Suno.
+- [Drone rotor loop](https://freesound.org/people/qubodup/sounds/854382/) by qubodup from a DJI Mini 2 recording by Sadiquecat, CC0.
+- [Soaring Clouds](https://freesound.org/people/bruce965/sounds/464108/) by bruce965, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Looped, layered and modulated with airspeed.
+- Terrain textures and simplified scans from [Poly Haven](https://polyhaven.com/), CC0. [Boulder 01](https://polyhaven.com/a/boulder_01), [Rock Face 01](https://polyhaven.com/a/rock_face_01), [Mountainside](https://polyhaven.com/a/mountainside) and [Coastal Cliff 04](https://polyhaven.com/a/coastal_cliff_04).
+

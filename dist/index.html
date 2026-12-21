@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101822">
+<title>Long Range FPV</title>
+<link rel="manifest" href="game.webmanifest">
+<link rel="icon" href="media/icon-192.png">
+<link rel="apple-touch-icon" href="media/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preload" as="image" href="media/1.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+<canvas id="flight" hidden></canvas>
+<div id="home">
+  <div id="hero"></div>
+  <div id="shading"></div>
+  <header>
+    <div class="brand"><svg viewBox="0 0 60 36" fill="currentColor" aria-hidden="true"><path d="M0 32 26 3h9L9 32zm15 0L40 3h8L35 19l7 8 6-6 11 11H39l-9-9-8 9z"/></svg> LONG RANGE<span>FPV</span></div>
+    <nav><button id="sound" aria-label="Sound" title="Sound"></button><button id="help" aria-label="Controls" title="Controls"></button><button id="settings" aria-label="Settings" title="Settings"></button><button id="full" aria-label="Full screen" title="Full screen"></button></nav>
+  </header>
+  <section id="launch">
+    <div class="eyebrow"><i></i>Free flight</div>
+    <h1 id="location">Snow Summit</h1>
+    <div class="meta"><span id="elevation"></span><b></b><button id="mode"></button><b></b><button id="clock"></button></div>
+    <div class="actions"><button class="primary" id="fly"></button><button id="openMap"></button></div>
+  </section>
+  <div class="mini"><canvas id="mini"></canvas><div id="pins"></div><button id="expand" title="Expand map" aria-label="Expand map"></button><div class="north">N<i></i></div></div>
+</div>
+<section id="hud" hidden>
+  <div id="instruments"><div id="readout"></div><div id="fps"></div></div>
+  <nav><button id="return" aria-label="Reset flight" title="Reset flight"></button><button id="pause" aria-label="Pause" title="Pause"></button></nav>
+  <div id="edge" hidden>Map boundary</div>
+  <div id="touch" hidden><div id="left" class="stick"><i></i></div><div id="right" class="stick"><i></i></div></div>
+</section>
+<dialog id="mapDialog">
+  <div class="bar"><h2>Launch map</h2><button class="close" aria-label="Close"></button></div>
+  <div class="mapArea"><canvas id="atlas"></canvas><div id="atlasPins"></div><div class="zoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit world"></button></div></div>
+  <div class="mapBottom"><div><strong id="point"></strong><p>Tap anywhere to set your launch point.</p></div><button class="primary" id="choose">Select</button></div>
+</dialog>
+<dialog id="preferences">
+  <div class="bar"><h2>Flight settings</h2><button class="close" aria-label="Close"></button></div>
+  <div class="form">
+    <section class="saves" aria-label="Saved settings">
+      <div class="saveRow">
+        <select id="slots" aria-label="Settings slot"><option value="1">Slot 1</option><option value="2">Slot 2</option><option value="3">Slot 3</option></select>
+        <button id="loadSlot" disabled>Load</button>
+        <button id="saveSlot" class="primary">Save settings</button>
+      </div>
+      <p id="saveStatus" role="status"></p>
+      <p>Includes rates, camera, light, launch point, controls, graphics and audio.</p>
+      <details><summary>Transfer settings</summary>
+        <p>Move your current setup between devices. Local music files stay on this device.</p>
+        <div class="fileline"><button id="exportSettings">Export file</button><button id="importSettings">Import file</button><input type="file" accept=".json,application/json" id="settingsFile" hidden></div>
+      </details>
+    </section>
+    <div class="setting"><span>Frame rate</span><div class="switch" role="group" aria-label="Frame rate target"><button id="fps30">30 FPS</button><button id="fps60">60 FPS</button></div></div>
+    <div class="setting"><span>Graphics</span><select id="quality" aria-label="Graphics"><option>Adaptive</option><option>High</option><option>Performance</option></select></div>
+    <div class="setting"><span>Flight mode</span><div class="switch"><button id="acro">Acro</button><button id="assist">Assisted</button></div></div>
+    <button id="tune"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18M4 17C17 17 15 9 21 4"/></svg>Acro rates <span id="presetName"></span>›</button>
+    <label class="setting">Full screen on launch<input id="autoFull" type="checkbox"></label>
+    <label class="setting">Joypad<input id="pad" type="checkbox"></label>
+    <div class="padStatus">Press a joypad button to connect</div>
+    <label>Time of day <output id="tod"></output><input id="hour" type="range" min="5" max="20" step=".25"></label>
+    <label>Field of view <output></output><input id="fov" type="range" min="80" max="125"></label>
+    <label>Camera tilt <output></output><input id="tilt" type="range" min="-15" max="45"></label>
+    <label>Speed blur <output></output><input id="blur" type="range" min="0" max="1.5" step=".05"></label>
+    <h3>Audio</h3>
+    <label class="setting">Sound on<input id="soundOn" type="checkbox"></label>
+    <label>Propellers <output></output><input id="props" type="range" min="0" max="1" step=".01"></label>
+    <label>Wind <output></output><input id="wind" type="range" min="0" max="1" step=".01"></label>
+    <label>Music <output></output><input id="volume" type="range" min="0" max="1" step=".05"></label>
+    <div id="track">Snowline to Surf · xen_masta</div>
+    <div class="fileline"><button id="customAudio">Choose local audio</button><input type="file" id="songFile" accept="audio/*" hidden><button id="builtIn" hidden>Use game score</button></div>
+    <details id="credits"><summary>Audio &amp; texture credits</summary>
+      <p><a href="https://suno.com/song/96208a49-1759-48d9-9bc0-4d1f5ffa2f06" target="_blank" rel="noopener">Snowline to Surf</a> by xen_masta · Suno · Take 2</p>
+      <p><a href="https://freesound.org/people/qubodup/sounds/854382/" target="_blank" rel="noopener">Big Slow Heavy Drone Hovering Idle Loop</a> by qubodup, from a DJI Mini 2 recording by Sadiquecat · CC0.</p>
+      <p><a href="https://freesound.org/people/bruce965/sounds/464108/" target="_blank" rel="noopener">Soaring Clouds</a> by bruce965 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. The game layers both loops and varies speed and volume in flight.</p>
+      <p>Rock scans by Poly Haven · <a href="https://polyhaven.com/a/boulder_01" target="_blank" rel="noopener">boulder 01</a>, <a href="https://polyhaven.com/a/rock_face_01" target="_blank" rel="noopener">rock face 01</a>, <a href="https://polyhaven.com/a/mountainside" target="_blank" rel="noopener">mountainside</a>, <a href="https://polyhaven.com/a/coastal_cliff_04" target="_blank" rel="noopener">coastal cliff 04</a> · CC0.</p>
+      <p>Additional terrain textures from <a href="https://polyhaven.com/textures" target="_blank" rel="noopener">Poly Haven</a> · CC0.</p>
+    </details>
+    <label class="setting">Show telemetry<input id="telemetry" type="checkbox"></label>
+    <button id="defaults">Restore defaults</button>
+  </div>
+</dialog>
+<dialog id="rateDialog" aria-labelledby="rateTitle">
+  <div class="bar"><h2 id="rateTitle">Acro rates</h2><select id="profile" aria-label="Rate preset"></select><button class="close" aria-label="Cancel rate changes"></button></div>
+  <div class="tuner">
+    <section class="chartSide">
+      <div class="axisTabs" role="group" aria-label="Stick axis"><button data-axis="roll">Roll</button><button data-axis="pitch">Pitch</button><button data-axis="yaw">Yaw</button><button data-axis="throttle">Throttle</button></div>
+      <div class="probe"><span id="stickRead"></span><strong id="commandRead"></strong></div>
+      <canvas id="response" role="slider" tabindex="0" aria-label="Preview stick travel" aria-valuemin="0" aria-valuemax="100"></canvas>
+      <div id="previewTip">Drag the graph or move a joypad stick.</div>
+    </section>
+    <section id="params" aria-label="Curve tuning">
+      <div id="curveInputs"></div>
+      <label id="linkPair"><input type="checkbox" id="linked">Link roll and pitch</label>
+      <p id="rateTip"></p>
+    </section>
+  </div>
+  <div class="rateFoot"><span id="rateMode"></span><button id="applyRates" class="primary">Apply rates</button></div>
+</dialog>
+<dialog id="controls">
+  <div class="bar"><h2>Controls</h2><button class="close" aria-label="Close"></button></div>
+  <div class="form">
+    <p>In Acro, centering the sticks stops rotation and holds the current angle. Add throttle in a bank to maintain altitude. Assisted mode levels the drone automatically.</p>
+    <h3>Touch &amp; gamepad</h3>
+    <div class="guide"><span>Left stick</span>Throttle &amp; yaw<span>Right stick</span>Pitch &amp; roll</div>
+    <p>Push the right stick forward to dive. Touch throttle stays where you leave it. A spring-loaded joypad follows the stick back to center. Level hover is at <span id="hoverMark">50%</span> left stick. Tune each axis in Flight settings → Acro rates.</p>
+    <div class="padStatus">Press a joypad button to connect</div>
+    <div class="guide"><span>A / Cross</span>Fly or resume<span>Start / Options</span>Pause or resume<span>Y / Triangle</span>Reset flight<span>D-pad ← / →</span>Choose a launch site on the menu</div>
+    <p>Tap the screen or press a keyboard key once if your browser blocks sound.</p>
+    <h3>Keyboard</h3>
+    <div class="guide"><span>W / S</span>Throttle up / down<span>A / D</span>Yaw left / right<span>↑ / ↓</span>Pitch down / up<span>← / →</span>Roll left / right<span>Hold Shift</span>Fine turns at 35% stick<span>Space</span>Level &amp; hover<span>R</span>Reset flight<span>M</span>Launch map<span>Esc / P</span>Pause</div>
+  </div>
+</dialog>
+<dialog id="paused">
+  <div class="bar"><h2>Flight paused</h2></div>
+  <div class="form"><p id="padNotice" hidden>Joypad disconnected. Reconnect or switch to touch or keyboard controls.</p><button class="primary" id="resume">Resume flight</button><button id="reset">Reset flight</button><button id="pauseRates">Acro rates</button><button id="pauseFull">Full screen</button><p id="fullNote" hidden>Full screen was blocked. Open the game directly in your browser to try again.</p><button id="pauseSettings">Flight settings</button><button id="pauseHelp">Controls</button><button id="exit">Return to map</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</main>
+<audio id="music" loop preload="auto" src="media/snowline.mp3"></audio>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
