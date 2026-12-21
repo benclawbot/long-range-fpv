@@ -56,7 +56,8 @@ The physics loop runs at 240 Hz. It integrates body-axis angular rates, rotor la
 - Elevation uses 1/16 m samples. The shader fetches four packed values and interpolates at high precision to avoid spikes where a byte rolls over.
 - Two moving grids sample rock scans at 0.375 m and 1.5 m spacing. Large outcrops join the ground directly. Small stones use a closed mesh with shared seams and poles.
 - Rock, vegetation, snow and sand blend with elevation, slope and ground cover. Three-axis texture projection keeps detail on vertical faces. Baked sky visibility and local sun shadows approximate indirect and direct lighting.
-- The ocean and drone clearance use the same wave spectrum. The horizon panorama, sunlight and haze follow the selected time of day. Speed increases the blur at the edges of the view.
+- The ocean, spray and drone clearance use the same wave spectrum. Shallow troughs ease toward the seabed, leaving at least 28% of the local water depth beneath the surface. A thin layer of foam runs up the sand. [See the Crescent Bay low pass at 94 km/h, 6 m above the sea](docs/shoreline.jpg).
+- The horizon panorama, sunlight and haze follow the selected time of day. Speed increases the blur at the edges of the view.
 
 ### Code map
 
@@ -81,6 +82,7 @@ Visit [localhost](http://localhost:8000/) in a current browser with WebGL 2 and 
 
 - `node tests/flight.mjs` uses Node 24 to exercise all five launches, controls, frame pacing, save slots, mesh integrity and wave clearance.
 - `node tests/geometry.mjs` checks closed edges, packed heights, terrain streaming and matched grid boundaries.
+- `node tests/shore.mjs` checks wave clearance above the seabed across the coast, six low passes and a 12-second run along Crescent Bay.
 - `python3 tests/check-shaders.py` compiles and links the seven shader programs on Linux with EGL and GLES 3.
 
 ### Optional asset rebuild

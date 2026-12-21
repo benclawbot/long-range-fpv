@@ -1,4 +1,4 @@
-import {spectrum,waveScale} from './ocean.js';
+import {spectrum,waveScale,shore} from './ocean.js';
 const precision=`#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -375,7 +375,7 @@ void addWave(inout vec3 s,vec4 component,float distanceToEye,vec2 p){
 }
 vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop){
   vec3 waves=vec3(0.);waveTop=0.;
-  if(dist<900.&&depth>-.35){
+  if(dist<900.&&depth>${shore.wetEdge}){
     // Advect the spectrum and transform its slope by the warp Jacobian.
     float a1=p.y*.024+p.x*.006+time*.21;
     float a2=p.y*.053-p.x*.009-time*.29;
@@ -392,7 +392,23 @@ vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop){
     float strength=1.56*groupHeight(p)*shoal*(1.-smoothstep(165.,390.,dist));
     vec2 direction=vec2(.175,abs(z)<1000.?-.000133*z:0.);
     vec3 sea=waves*(1.-.51*shoal)+strength*vec3(a,direction*grad);
-    sea*=${waveScale}*smoothstep(-.35,2.3,depth);
+    sea*=${waveScale}*smoothstep(${shore.wetEdge},2.3,depth);
+    // Match shoreHeight() for the mesh, spray and aircraft. The derivative
+    // of the soft trough limit keeps reflections from creasing at its onset.
+    // The far ocean rings are coarser than the sand mesh. Reserve a
+    // little more clearance for interpolation error as their cells widen.
+    float waterDepth=max(0.,depth-.004*max(dist-55.,0.));
+    float knee=${shore.knee}*waterDepth;
+    if(sea.x< -knee){
+      float travel=${shore.travel}*waterDepth,excess=-sea.x-knee;
+      float factor=travel/(travel+excess);
+      sea.x=-knee-excess*factor;
+      sea.yz*=factor*factor;
+    }
+    if(depth<${shore.washDepth}){
+      float wet=smoothstep(${shore.wetEdge},0.,depth)*(1.-smoothstep(0.,${shore.washDepth},depth));
+      sea.x+=wet*(${shore.film}+${shore.runup}*smoothstep(-1.,1.,a))*(1.-smoothstep(165.,390.,dist));
+    }
     waveTop=waves.x;return sea;
   }
   return vec3(0.);
@@ -464,6 +480,10 @@ void main(){
   float trail=sin(phase*.84+froth*2.4+whitecaps*3.8+time*.18);
   foam+=nearshore*smoothstep(.35,1.13,trail)*visibility*(.21+.36*patches);
   foam+=wash*smoothstep(.17,.47,froth)*.43;
+  // Carry aerated water into the thin wash instead of a hard straight edge.
+  float film=max(0.,floorDepth+position.y);
+  float fringe=(1.-smoothstep(.06,.48,film))*closeup;
+  foam+=fringe*(.22+.48*smoothstep(.14,.57,froth+.34*(noise-.52)));
   foam+=.46*smoothstep(.41,.89,whitecaps)*smoothstep(.12,.62,patches);
   foam+=smoothstep(1.22,2.19,waveTop+.96*(noise-.59))*smoothstep(.22,.72,patches);
   col+=vec3(.18,.2,.23)*(whitecaps-.35)*.59;
