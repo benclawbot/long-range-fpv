@@ -166,3 +166,15 @@ for(const xx of [27952,31000]){
 }
 assert.ok(highest>2.4&&lowest< -1.8);
 console.log('Crest clearance OK over 16,000 steps, nearshore and open water');
+
+// Both readings use metres. The ocean floor must not raise the AGL value.
+{
+  const craft=new Drone(sites[0],'Acro');
+  craft.pos[1]=1980.25;
+  craft.updateInfo(1942);
+  near(craft.asl,1980.25);near(craft.agl,38.25);
+  craft.pos[1]=7.5;
+  craft.updateInfo(-60);
+  near(craft.asl,7.5);near(craft.agl,7.5);
+}
+console.log('ASL and AGL over mountain and ocean OK');

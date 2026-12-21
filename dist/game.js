@@ -353,7 +353,8 @@ function loop(now){
     lastHud=now;
     $('edge').hidden=drone.edge>140&&drone.pos[1]<4600;
     if(opt.telemetry){
-      $('readout').textContent=Math.round(drone.speed*3.6)+' km/h  ·  '+Math.round(drone.agl)+' m AGL';
+      $('airspeed').textContent=Math.round(drone.speed*3.6)+' km/h';
+      $('heights').textContent=Math.round(drone.agl)+' m AGL · '+Math.round(drone.asl)+' m ASL';
       $('fps').textContent=opt.mode+'  ·  '+Math.round(drone.throttle*100)+'% THR'+(budget.fps?'  ·  '+budget.fps+' FPS':'')+(soft?'  ·  CPU':'');
     }
   }

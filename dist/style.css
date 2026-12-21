@@ -222,3 +222,10 @@ h3{margin:0}
 .tilting :is(#preferences,#paused){background:transparent;border-color:transparent;box-shadow:none;scrollbar-width:none}
 .tilting :is(#preferences,#paused)::backdrop{background:transparent;backdrop-filter:none}
 .tilting .mount{background:#09141be6;box-shadow:0 0 0 12px #09141be6;border-radius:4px}
+#readout{display:flex;flex-wrap:wrap;column-gap:1em;font-variant-numeric:tabular-nums}
+#hud nav{flex-shrink:0}
+@media(max-width:520px){
+  #readout{flex-direction:column}
+  #instruments,#fps{font-size:clamp(11px,3.25vw,13px)}
+  #hud{padding-inline:14px}
+}

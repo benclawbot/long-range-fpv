@@ -145,7 +145,8 @@ export class Drone {
     const [x,y,z]=this.pos;
     this.heading=Math.atan2(this.forward[0],-this.forward[2]);
     this.speed=Math.hypot(...this.vel);
-    this.agl=y-Math.max(0,h);
+    this.asl=y;
+    this.agl=this.asl-Math.max(0,h);
     this.edge=Math.min(x,W-x,z,D-z);
   }
   step(dt,input,options,time=0){
