@@ -183,7 +183,7 @@ export function webRenderer(gl,low){
       if(l.shadowReady)gl.uniform1f(l.shadowReady,shadows?clamp((320-view.agl)/100,0,1):0);
       if(obj===spray){
         gl.uniform1f(l.pixelScale,height/(2*ty));
-        gl.drawArrays(gl.POINTS,0,10000);
+        gl.drawArrays(gl.POINTS,0,pos[1]<30&&pos[0]>25500?10640:640);
       }else if(side){
         gl.uniform1f(l.spacing,spacing);
         gl.uniform1i(l.side,side);
@@ -229,7 +229,7 @@ export function webRenderer(gl,low){
     }
     if(pos[0]>12000)draw(sea,pos[0]<25000?distantWater:water);
     gl.depthFunc(gl.LEQUAL);draw(sky);gl.depthFunc(gl.LESS);
-    if(pos[1]<30&&pos[0]>25500&&extraDetail){
+    if(extraDetail&&((pos[1]<30&&pos[0]>25500)||(pos[0]>23700&&pos[0]<29300&&pos[2]>6200&&pos[2]<12500))){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);draw(spray);gl.depthMask(true);gl.disable(gl.BLEND);
     }

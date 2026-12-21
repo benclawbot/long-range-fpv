@@ -119,6 +119,22 @@ const profile=settings({hour:14.5,quality:'High',target:30,volume:.6,rates:prese
 assert.ok(storeSettings(profile,1));assert.ok(storeSettings(opt,2));assert.ok(storeSettings(opt));
 assert.deepEqual(readSettings(),opt);assert.equal(readSettings(3),null);
 memory.set('fpv-settings-v1','bad');assert.equal(readSettings().target,60);
+for(const mode of ['Acro','Assisted']){
+  const craft=new Drone(sites[0],mode);
+  const before=JSON.stringify(craft);
+  for(const tilt of [-15,0,27,45]){
+    storeSettings(settings({mode,tilt}));
+    const restored=readSettings();
+    assert.equal(restored.tilt,tilt);
+    const view=craft.view(restored,2.2);
+    for(let j=0;j<3;j++){
+      near(view.f[j],craft.forward[j]*Math.cos(tilt*rad)+craft.up[j]*Math.sin(tilt*rad));
+      near(view.u[j],craft.up[j]*Math.cos(tilt*rad)-craft.forward[j]*Math.sin(tilt*rad));
+    }
+    assert.equal(JSON.stringify(craft),before);
+  }
+}
+storeSettings(opt);
 global.localStorage.setItem=()=>{throw Error('blocked')};assert.equal(storeSettings(opt),false);
 global.localStorage.setItem=(k,v)=>memory.set(k,v);
 const complete={

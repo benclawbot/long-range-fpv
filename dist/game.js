@@ -135,7 +135,7 @@ $('builtIn').onclick=()=>{
   if(syncOptions())pruneAudio();
 };
 const pct=v=>Math.round(v*100)+'%';
-const format={hour:timeLabel,fov:v=>v+'°',tilt:v=>v+'°',props:pct,wind:pct,blur:v=>Math.round(v*100)+'%',volume:v=>Math.round(v*100)+'%'};
+const format={hour:timeLabel,fov:v=>v+'°',tilt:v=>v===0?'0° level':Math.abs(v)+'° '+(v>0?'up':'down'),props:pct,wind:pct,blur:v=>Math.round(v*100)+'%',volume:v=>Math.round(v*100)+'%'};
 function syncOptions(){
   for(const key in format){
     $(key).value=opt[key];
@@ -159,10 +159,39 @@ function syncOptions(){
   $('hero').style.filter='brightness('+day+') saturate('+(day*.6+.4)+') sepia('+((1-day)*.28)+')';
   audioState();
   const ok=storeSettings(opt);savedStatus(ok);
-  if(paused)draw();
+  if(paused&&!draggingTilt)draw();
   return ok;
 }
 for(const key in format)$(key).oninput=()=>{opt[key]=+$(key).value;syncOptions()};
+// Use the same projection and attitude as flight, with physics frozen.
+let previewTimer,previewFrame,draggingTilt=false;
+function endTilt(){
+  clearTimeout(previewTimer);
+  cancelAnimationFrame(previewFrame);
+  draggingTilt=false;
+  document.body.classList.remove('tilting');
+  if(!playing)canvas.hidden=true;
+}
+function previewTilt(){
+  if(!ready||!$('preferences').open)return;
+  clearTimeout(previewTimer);
+  cancelAnimationFrame(previewFrame);
+  previewFrame=requestAnimationFrame(()=>{
+    canvas.hidden=false;
+    document.body.classList.add('tilting');
+    if(!paused)draw(new Drone(selected,opt.mode));
+    else draw();
+  });
+  if(!draggingTilt)previewTimer=setTimeout(endTilt,1050);
+}
+$('tilt').onpointerdown=e=>{
+  $('tilt').setPointerCapture(e.pointerId);
+  draggingTilt=true;
+  previewTilt();
+};
+$('tilt').onlostpointercapture=()=>{draggingTilt=false;previewTilt()};
+$('tilt').addEventListener('input',previewTilt);
+$('preferences').addEventListener('close',endTilt);
 $('telemetry').oninput=()=>{opt.telemetry=$('telemetry').checked;syncOptions()};
 $('quality').onchange=()=>{opt.quality=$('quality').value;budget.reset(mobile,opt.target);syncOptions()};
 $('pad').onchange=()=>{opt.pad=$('pad').checked;syncOptions()};
@@ -303,14 +332,14 @@ function controls(){
     pitch:clamp(stick(1,'pitch','y')+fine*(key('ArrowUp')-key('ArrowDown')),-1,1),
     bank:clamp(stick(1,'roll','x')+fine*(key('ArrowRight')-key('ArrowLeft')),-1,1)};
 }
-function draw(){
+function draw(subject=drone){
   const aspect=innerWidth/innerHeight;
   const pixels=soft?126000:mobile?1050000:2400000;
   const quality=opt.quality==='High'?1.1:opt.quality==='Performance'?.65:budget.scale;
   const ratio=Math.min(devicePixelRatio,Math.sqrt(pixels/(innerWidth*innerHeight)))*quality;
   const width=Math.max(1,Math.round(innerWidth*ratio)),height=Math.max(1,Math.round(innerHeight*ratio));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
-  render(drone.view(opt,aspect),timer.time,opt,quality);
+  render(subject.view(opt,aspect),timer.time,opt,quality);
 }
 function loop(now){
   if(!playing||paused)return;

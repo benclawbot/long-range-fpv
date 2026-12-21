@@ -176,12 +176,48 @@ void main(){
   }
   localLight=mix(vec2(sky,shade),vec2(1.),smoothstep(1200.,2700.,dist));
 }`;
-export const landFS=precision+projection+groundShading+`
+// Surveyed lips, downhill directions, run lengths and half widths in metres.
+export const falls=[
+  [25336,10814,-.27,.96,132,9],[25534,9745,.25,.97,109,13],
+  [26794,8860,0,1,51,6],[27763,7790,.3,.95,98,8]
+];
+const vec=a=>'vec'+a.length+'('+a.map(v=>v.toFixed(2)).join(',')+')';
+const cascades=`
+const vec4 lips[4]=vec4[4](${falls.map(row=>vec(row.slice(0,4)))});
+const vec2 sizes[4]=vec2[4](${falls.map(row=>vec(row.slice(4)))});
+`;
+export const landFS=precision+projection+groundShading+cascades+`
 in vec3 position;
 in vec3 normal;
 in vec2 localLight;
 out vec4 result;
 vec3 sampleMat(vec2 uv,float kind){return texture(mats,vec3(uv,kind),.03).rgb;}
+vec3 cascade(vec3 col,vec2 p,vec3 illumination){
+  int id=p.x<25450.?0:p.x<26100.?1:p.x<27400.?2:3;
+  vec4 lip=lips[id];
+  vec2 q=p-lip.xy;
+  float run=sizes[id].x;
+  float along=dot(q,lip.zw);
+  float lateral=dot(q,vec2(lip.w,-lip.z));
+  if(abs(lateral)>38.||along< -8.||along>run+25.)return col;
+  float t=clamp(along/run,0.,1.);
+  float x=lateral+sin(along*.115)*1.6+sin(along*.24)*.49;
+  float width=sizes[id].y*(.49+.7*t+.16*sin(along*.14));
+  float flow=along-position.y*.48;
+  vec2 stream=vec2(x*.098,flow*.018-time*.34);
+  float ribbons=textureLod(mats,vec3(stream,3.),1.).r;
+  float foam=textureLod(mats,vec3(stream*vec2(2.37,1.64)+vec2(.02*time,-.25*time),3.),2.).g;
+  float edge=abs(x)/width+.46*(ribbons-.45);
+  float ends=smoothstep(-7.,4.,along)*(1.-smoothstep(run-6.,run+6.,along));
+  float pool=length(vec2(lateral*.76,along-run))/sizes[id].y;
+  float basin=1.-smoothstep(.6,1.53,pool+foam*.35);
+  float water=(1.-smoothstep(.52,1.12,edge))*ends;
+  float wet=(1.-smoothstep(.8,1.85,edge))*ends;
+  col*=1.-.42*wet;
+  vec3 froth=mix(vec3(.36,.63,.67),vec3(.98,.995,1.),clamp(.32+ribbons*.87+foam*.49-.29*edge,0.,1.));
+  vec3 plunge=mix(vec3(.065,.32,.35),vec3(.85,.95,.97),smoothstep(.1,.96,foam+ribbons*.43+.47-pool*.65));
+  return mix(col,mix(plunge,froth,water)*illumination,max(basin,water));
+}
 // Tangent gradients from the same scans as the color layers. Mirrored
 // repeats reverse the appropriate component of each normal.
 vec2 detailNormal(vec2 uv,float layer){
@@ -205,6 +241,12 @@ void main(){
   float shore=(1.-smoothstep(3.,10.,position.y))*smoothstep(.038,.166,base.r-base.b);
   // Project cliff strata along elevation and break up repetition with crossed scales.
   vec2 uv=p+position.y*vec2(-.48,.38);
+  // Two continuous, independent displacement fields break mirrored tile
+  // boundaries. Use the same warped anchor for albedo and fine normals.
+  vec2 warp=sampleMat(uv*.00076,16.).rg-.5;
+  vec2 folds=sampleMat(vec2(anchor.x+.57*anchor.z,anchor.y)*.0032,14.).rg-.5;
+  uv+=warp*94.+folds*19.;
+  anchor+=vec3(warp.x,folds.x,warp.y)*21.+vec3(folds.y,warp.y,folds.x)*5.;
   vec2 uv2=mat2(.6,.8,-.8,.6)*uv;
   vec3 color=base;
   // Break up the coarser snow line and exposed faces on the outer ranges.
@@ -231,10 +273,16 @@ void main(){
     float bare=1.-smoothstep(.40,.84,normal.y);
     vec3 ledge=sampleMat(uv*.00153+vec2(.22,.36),8.)/vec3(.431,.364,.205);
     vec3 shale=sampleMat(uv2*.0042,13.)/vec3(.308,.250,.122);
-    vec2 faceUV=vec2(dot(p,vec2(.75,.66)),position.y+p.x*.11);
+    vec2 faceUV=vec2(dot(p,vec2(.75,.66)),position.y+p.x*.11)+warp*84.+folds*23.;
     vec3 face=sampleMat(faceUV*.0038,12.)/vec3(.513,.412,.315);
     vec3 stone=mix(ledge,shale,smoothstep(.26,.52,patchiness));
-    stone=mix(stone,face,bare);
+    float seams=smoothstep(.24,.47,sampleMat(uv2*.00116+warp*.24,13.).g);
+    stone=mix(stone,face,bare*(.45+.55*seams));
+    float exposed=bare*(1.-ice)*(1.-shore);
+    vec3 tint=mix(vec3(.79,.88,.99),vec3(1.18,1.02,.84),smoothstep(.24,.49,patchiness));
+    color*=mix(vec3(1.),tint,exposed*.82);
+    float moss=smoothstep(.23,.67,normal.y)*smoothstep(.34,.55,patchiness+folds.x*.43);
+    color=mix(color,vec3(.29,.365,.145),moss*shelf*.58*(1.-ice));
     vec3 turf=sampleMat(uv2*.00215,9.)/vec3(.446,.382,.142);
     vec3 drift=sampleMat(uv*.0033,10.)/vec3(.528,.528,.578);
     vec3 beach=sampleMat(p*.037,11.)/vec3(.294,.269,.176);
@@ -251,7 +299,7 @@ void main(){
     vec3 axes=abs(normal);
     // Tri-planar detail keeps the fractured grain visible on near-vertical slopes.
     float steep=1.-smoothstep(.48,.87,axes.y);
-    float vertical=mix(sampleMat(position.zy*.013,4.).g,sampleMat(position.xy*.013,4.).g,axes.z/(.01+axes.x+axes.z));
+    float vertical=mix(sampleMat(anchor.zy*.0127,4.).g,sampleMat(anchor.xy*.0093,4.).g,axes.z/(.01+axes.x+axes.z));
     float macro=mix(sampleMat(uv*.009,4.).g,vertical,steep);
     float facets=sampleMat(uv2*.0038,4.).g;
     float grass=sampleMat(uv2*.011,5.).g;
@@ -265,7 +313,7 @@ void main(){
       vec3 rock=sampleMat(anchor.zy*.11,0.)*triWeight.x+
                 sampleMat(anchor.xz*.11,0.)*triWeight.y+
                 sampleMat(anchor.xy*.11,0.)*triWeight.z;
-      vec3 sod=sampleMat(p*.17,1.);
+      vec3 sod=sampleMat(anchor.xz*.17,1.);
       vec3 frost=sampleMat(uv2*.115,2.);
       vec3 sand=sampleMat(p*.083,7.);
       float closeUp=1.-smoothstep(12.,65.,d);
@@ -298,7 +346,7 @@ void main(){
   if(d<2200.){
     // Use a separate projection along the vertical for escarpments.
     vec2 top=detailNormal(uv*.0044+vec2(.22,.36),14.);
-    vec2 flank=detailNormal(vec2(dot(p,vec2(.75,.66)),position.y+p.x*.11)*.011,15.);
+    vec2 flank=detailNormal(vec2(dot(p,vec2(.75,.66)),position.y+p.x*.11)*.011+warp*.92+folds*.25,15.);
     vec2 pasture=detailNormal(uv2*.0073,16.);
     vec2 snow=detailNormal(uv*.009,17.);
     float wall=1.-smoothstep(.36,.84,n.y);
@@ -335,6 +383,8 @@ void main(){
   float wetness=1.-smoothstep(.2,2.4,position.y);
   color=mix(color,haze*sqrt(ambient+solar*.48),wetness*.52*pow(max(0.,1.-max(0.,dot(n,viewDir))),3.));
   color+=solar*localLight.y*(wetness*.43+ice*.13)*pow(glint,32.);
+  if(d<3200.&&p.x>25250.&&p.x<27900.&&p.y>7730.&&p.y<11000.)
+    color=mix(color,cascade(color,p,sqrt(ambient+solar*.63)),1.-smoothstep(2200.,3200.,d));
   color-=max(color-.81,vec3(0.))*.58;
   result=vec4(aerial(color,delta),1.);
 }`;
@@ -625,7 +675,7 @@ void main(){
   result=vec4(col*lit*occlusion,1.);
 }`;
 
-export const sprayVS=precision+projection+oceanSurface+`
+export const sprayVS=precision+projection+oceanSurface+cascades+`
 uniform float pixelScale;
 out float opacity;
 float randomCell(vec2 p){
@@ -634,7 +684,26 @@ float randomCell(vec2 p){
   return fract((a.x+a.y)*a.z);
 }
 void main(){
-  vec2 cell=floor(camera.xz/.77)+vec2(gl_VertexID%100-50,gl_VertexID/100-50);
+  if(gl_VertexID<640){
+    int i=gl_VertexID/160;
+    vec4 lip=lips[i];
+    vec2 foot=lip.xy+lip.zw*sizes[i].x;
+    float dist=distance(camera.xz,foot);
+    gl_Position=vec4(2.,2.,2.,1.);opacity=0.;gl_PointSize=1.;
+    if(dist>1500.)return;
+    vec2 seed=vec2(float(gl_VertexID),1.);
+    float life=fract(time*.57+randomCell(seed));
+    float span=(randomCell(seed.yx)-.5)*sizes[i].y*2.2;
+    vec2 pos=foot+vec2(lip.w,-lip.z)*span-lip.zw*randomCell(seed+7.)*6.;
+    float y=ridgeHeight(pos,1.)+life*(5.+randomCell(seed+15.)*10.);
+    pos+=life*vec2(4.,3.);
+    gl_Position=project(vec3(pos.x,y,pos.y));
+    gl_PointSize=clamp((2.+life*9.)*pixelScale/max(.6,gl_Position.w),1.,94.);
+    opacity=.14*sin(life*3.14159)*(1.-smoothstep(850.,1500.,dist));
+    return;
+  }
+  int particle=gl_VertexID-640;
+  vec2 cell=floor(camera.xz/.77)+vec2(particle%100-50,particle/100-50);
   float phase=time*1.92+randomCell(cell);
   float age=fract(phase);
   vec2 seed=vec2(randomCell(cell+floor(phase)),randomCell(cell+vec2(-63.,51.)));

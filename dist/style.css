@@ -215,3 +215,10 @@ h3{margin:0}
  .saveRow select{font-size:15px}
  #preferences .bar{padding:8px 18px}
 }
+
+/* Keep the slider under the finger as the cockpit view is revealed. */
+#tilt{height:28px;touch-action:none}
+.tilting :is(#home,#paused,#hud,#preferences .bar,#preferences .form>:not(.mount)){visibility:hidden}
+.tilting :is(#preferences,#paused){background:transparent;border-color:transparent;box-shadow:none;scrollbar-width:none}
+.tilting :is(#preferences,#paused)::backdrop{background:transparent;backdrop-filter:none}
+.tilting .mount{background:#09141be6;box-shadow:0 0 0 12px #09141be6;border-radius:4px}

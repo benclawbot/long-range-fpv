@@ -4,6 +4,7 @@ import {assets,ground,baseGround,materials,clamp,mix,horizonWeight} from './worl
 import {waveHeight} from './ocean.js';
 import {prepareRelief,fields} from './geology.js';
 import {daylight} from './render.js';
+import {falls} from './shaders.js';
 function smooth(x){
   const t=clamp(x,0,1);
   return t*t*(3-2*t);
@@ -196,14 +197,32 @@ export function software(canvas){
         if(d<2400){
           const grassy=green-blue>25,white=blue>157,beach=y<8;
           const tex=beach?sand:white?snow:grassy?sod:rock;
-          const detail=d<250?tile(tex,(x-y*.38)*62,(z+y*.74)*62):0;
-          const mid=tile(white?ice:grassy?meadow:cliffs,x*6-y*4,z*6);
+          const bend=tile(crags,x*1.1+z*.7,y*.9-z*.6)-104;
+          const detail=d<250?tile(tex,(x-y*.38)*62+bend*.63,(z+y*.74)*62-bend*.45):0;
+          const mid=tile(white?ice:grassy?meadow:cliffs,x*6-y*4+bend*.16,z*6-bend*.1);
           const factor=1+((mid-(white?189:104))*.004)*(1-d/3300)+((detail-(beach?155:white?214:102))*.004)*clamp((255-d)/157,0,1);
           const patch=tile(crags,x*.51,z*.51);
           const fine=beach?tidal:white?drifts:grassy?pasture:patch>91?faces:scree;
           const avg=beach?69:white?135:grassy?97:patch>91?105:64;
           const blend=factor*(1+clamp((tile(fine,(x-y*.18)*2,z*2)-avg)*.003,-.24,.24)*(1-d/2400));
-          red*=blend;green*=blend;blue*=blend;
+          const tint=white||grassy||beach?0:clamp((patch-99)*.0018,-.12,.12);
+          red*=blend*(1+tint);green*=blend;blue*=blend*(1-tint);
+          if(x>25250&&x<27900&&z>7730&&z<11000){
+            const [cx,cz,dx,dz,run,width]=falls[x<25450?0:x<26100?1:x<27400?2:3];
+            const along=(x-cx)*dx+(z-cz)*dz,side=(x-cx)*dz-(z-cz)*dx;
+            if(Math.abs(side)<38&&along> -8&&along<run+25){
+              const across=side+1.6*Math.sin(along*.115)+.49*Math.sin(along*.24);
+              const spray=tile(foam,across*28,(along-y*.48)*5-time*84)/255;
+              const edge=Math.abs(across)/(width*(.49+.7*along/run+.16*Math.sin(along*.14)));
+              const flow=smooth((1.12-edge+.28*(spray-.5))/.6)*smooth((along+7)/11)*smooth((run+6-along)/12);
+              const pool=smooth(1.52-Math.hypot(side*.76,along-run)/width);
+              const alpha=Math.max(flow,pool)*smooth((2400-d)/400);
+              red=mix(red,26+flow*137+spray*85,alpha);
+              green=mix(green,102+flow*91+spray*62,alpha);
+              blue=mix(blue,118+flow*83+spray*57,alpha);
+              light[k]=mix(light[k],.67,alpha);
+            }
+          }
         }
       }
       const range=d*Math.sqrt(1+sx*sx+sy*sy);
