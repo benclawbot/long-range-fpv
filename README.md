@@ -40,7 +40,7 @@ Hold Shift for fine keyboard turns. Touch throttle holds its last position in Ac
 ## Save a setup
 
 1. Open **Flight settings → Acro rates**. Choose Long range, Cinematic, Betaflight or Freestyle, or tune the center sensitivity, maximum rotation speed and expo of each axis. Adjust throttle hover position, throttle expo and deadband. Press **Apply rates**.
-2. Adjust the camera tilt, field of view, time, blur, launch point, flight mode, graphics, frame target, telemetry, full screen, joypad and audio mix. The current setup saves automatically in this browser. Once terrain loads, drag Camera tilt to preview the flight view at the launch point or paused position. The mount rotates from 15° down to 45° up relative to the airframe, leaving flight controls unchanged.
+2. Adjust the camera tilt, field of view, time, blur, launch point, flight mode, graphics, frame target, telemetry, full screen, joypad and audio mix. The current setup saves automatically in this browser. Once terrain loads, drag Camera tilt to preview the flight view at the launch point or paused position. The mount rotates from 15° down to 90° up relative to the airframe, leaving flight controls unchanged.
 3. Choose one of three slots and press **Save settings** for a separate snapshot. Confirm before overwriting. **Load** restores it. Loading a launch point while paused changes the next reset location.
 4. **Transfer settings** exports or imports the current setup as JSON. Choose local music again on a new device. The file stays in the original browser’s IndexedDB. Clearing site data can erase local profiles and music.
 

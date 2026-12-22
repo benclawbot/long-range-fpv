@@ -1,5 +1,5 @@
 import {throttleStick,throttleOutput} from './rates.js';
-import {profiles,readSettings,settings,storeSettings} from './settings.js';
+import {profiles,readSettings,settings,storeSettings} from './settings.js?v=11';
 import {FlightClock,FrameBudget} from './timing.js';
 import {audioFile,pruneAudio} from './localAudio.js';
 import {tuner,profileName} from './tuner.js';

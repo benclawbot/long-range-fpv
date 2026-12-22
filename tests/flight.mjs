@@ -6,7 +6,7 @@ import {waveHeight} from '../dist/ocean.js';
 import {presets,HOVER,angularRate,throttleOutput,throttleStick} from '../dist/rates.js';
 import {rotateBody,motorRPM} from '../dist/dynamics.js';
 import {FlightClock,FrameBudget,STEP} from '../dist/timing.js';
-import {settings,readSettings,storeSettings} from '../dist/settings.js';
+import {settings,readSettings,storeSettings,CAMERA_TILT_RANGE} from '../dist/settings.js';
 import {controller} from '../dist/controller.js';
 import {rings} from '../dist/render.js';
 global.Image=class{decode(){readFileSync('dist/'+this.src)}};
@@ -122,7 +122,7 @@ memory.set('fpv-settings-v1','bad');assert.equal(readSettings().target,60);
 for(const mode of ['Acro','Assisted']){
   const craft=new Drone(sites[0],mode);
   const before=JSON.stringify(craft);
-  for(const tilt of [-15,0,27,45]){
+  for(const tilt of [-15,0,27,45,60,75,89,90]){
     storeSettings(settings({mode,tilt}));
     const restored=readSettings();
     assert.equal(restored.tilt,tilt);
@@ -131,9 +131,21 @@ for(const mode of ['Acro','Assisted']){
       near(view.f[j],craft.forward[j]*Math.cos(tilt*rad)+craft.up[j]*Math.sin(tilt*rad));
       near(view.u[j],craft.up[j]*Math.cos(tilt*rad)-craft.forward[j]*Math.sin(tilt*rad));
     }
+    near(dot(view.f,view.u),0);near(dot(view.f,view.f),1);near(dot(view.u,view.u),1);
+    near(dot(view.f,view.r),0);near(dot(view.u,view.r),0);
+    assert.ok([...view.f,...view.u,...view.r,view.tx,view.ty].every(Number.isFinite));
     assert.equal(JSON.stringify(craft),before);
   }
 }
+assert.deepEqual(CAMERA_TILT_RANGE,[-15,90]);
+assert.equal(settings({tilt:110}).tilt,90);
+assert.equal(settings({tilt:-45}).tilt,-15);
+const input=readFileSync('dist/index.html','utf8').match(/<input id="tilt"[^>]+>/)[0];
+assert.ok(input.includes('min="-15"')&&input.includes('max="90"'));
+const vertical=level().view(settings({tilt:90}),16/9);
+near(vertical.f[1],1);near(vertical.f[0],0);near(vertical.f[2],0);
+const ninety=settings({tilt:90});
+assert.ok(storeSettings(ninety,3));assert.equal(readSettings(3).tilt,90);
 storeSettings(opt);
 global.localStorage.setItem=()=>{throw Error('blocked')};assert.equal(storeSettings(opt),false);
 global.localStorage.setItem=(k,v)=>memory.set(k,v);
