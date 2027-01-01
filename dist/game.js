@@ -1,10 +1,9 @@
-import {throttleStick,throttleOutput,loadRates,presets} from './rates.js';
-import {composeInput} from './input.js?v=13';
-import {profiles,readSettings,settings,storeSettings} from './settings.js?v=13';
-import {FlightClock,FrameBudget} from './timing.js?v=13';
-import {audioFile,pruneAudio} from './localAudio.js?v=13';
+import {throttleStick,throttleOutput} from './rates.js';
+import {profiles,readSettings,settings,storeSettings} from './settings.js?v=15';
+import {FlightClock,FrameBudget} from './timing.js?v=15';
+import {audioFile,pruneAudio} from './localAudio.js?v=15';
 import {tuner,profileName} from './tuner.js';
-import {controller} from './controller.js?v=13';
+import {controller} from './controller.js?v=15';
 import {audioEngine} from './audio.js';
 import {sites,Drone,clamp,loadWorld,launchHeight,customSite} from './world.js';
 import {webRenderer} from './render.js';
@@ -148,7 +147,6 @@ function syncOptions(){
   }
   $('autoFull').checked=opt.fullscreen;
   $('pad').checked=opt.pad;
-  $('throttleMode').value=opt.throttleMode;
   $('hoverMark').textContent=opt.rates.throttle.mid+'%';
   $('presetName').textContent=profileName(opt.rates);
   $('quality').value=opt.quality;$('telemetry').checked=opt.telemetry;
@@ -196,12 +194,7 @@ $('tilt').addEventListener('input',previewTilt);
 $('preferences').addEventListener('close',endTilt);
 $('telemetry').oninput=()=>{opt.telemetry=$('telemetry').checked;syncOptions()};
 $('quality').onchange=()=>{opt.quality=$('quality').value;budget.reset(mobile,opt.target);syncOptions()};
-$('pad').onchange=()=>{opt.pad=$('pad').checked;padInput=null;padThrottle=true;syncOptions()};
-$('throttleMode').onchange=()=>{opt.throttleMode=$('throttleMode').value;padThrottle=true;syncOptions()};
-$('restoreControls').onclick=()=>{
-  opt.mode='Acro';opt.pad=true;opt.throttleMode='Original';opt.rates=loadRates(presets['Long range']);
-  padThrottle=true;resetInput();syncOptions();notify('Original Acro controls restored');
-};
+$('pad').onchange=()=>{opt.pad=$('pad').checked;syncOptions()};
 $('defaults').onclick=()=>applySetup(settings());
 for(const target of [30,60])$('fps'+target).onclick=()=>{
   opt.target=target;budget.reset(mobile,target);syncOptions();
@@ -314,28 +307,30 @@ function padPress(action){
   }
 }
 const pollPad=controller(padChanged,padPress);
-let lastReadout='';
-function readPad(){
+function updatePad(){
   const active=pollPad();
   padInput=opt.pad?active:null;
   previewStick(padInput);
-  if($('controls').open||$('preferences').open){
-    const fmt=x=>Math.round(x*100);
-    const value=padInput?'Left: yaw '+fmt(padInput.yaw)+'% · throttle '+fmt(padInput.lift)+'% | Right: roll '+fmt(padInput.roll)+'% · pitch '+fmt(padInput.pitch)+'%':'No active joypad. Press a button or move a stick.';
-    if(value!==lastReadout){lastReadout=value;for(const el of document.querySelectorAll('.padReadout'))el.textContent=value}
-  }
-}
-function updatePad(){
-  // Menus use their own polling loop. During flight sample exactly once,
-  // immediately before the simulation step rather than a separate RAF.
-  if(!playing||paused)readPad();
   requestAnimationFrame(updatePad);
 }
 if(navigator.getGamepads)requestAnimationFrame(updatePad);
 function controls(){
-  const r=composeInput({keys,sticks,pad:padInput,mode:opt.mode,throttleMode:opt.throttleMode,padThrottle});
-  padThrottle=r.padThrottle;
-  return r.input;
+  const key=c=>keys.has(c)?1:0;
+  const fine=(keys.has('ShiftLeft')||keys.has('ShiftRight')) ? .35 : 1;
+  const pad=padInput,acro=opt.mode==='Acro';
+  const stick=(i,axis,k)=>{
+    const x=sticks[i].pointer!=null?sticks[i][k]:(pad?.[axis]??0);
+    return !acro&&Math.abs(x)<.065?0:x;
+  };
+  const y=stick(0,'lift','y'),delta=key('KeyW')-key('KeyS');
+  if(delta||sticks[0].pointer!=null)padThrottle=false;
+  else if(pad&&Math.abs(pad.lift)>.09)padThrottle=true;
+  const lever=sticks[0].pointer!=null||pad&&padThrottle;
+  return {yaw:clamp(stick(0,'yaw','x')+fine*(key('KeyD')-key('KeyA')),-1,1),
+    lift:clamp(y+delta,-1,1),
+    absolute:lever?(y+1)*.5:undefined,
+    pitch:clamp(stick(1,'pitch','y')+fine*(key('ArrowUp')-key('ArrowDown')),-1,1),
+    bank:clamp(stick(1,'roll','x')+fine*(key('ArrowRight')-key('ArrowLeft')),-1,1)};
 }
 let lastThrottlePercent=-1;
 function updateThrottleGauge(){
@@ -361,11 +356,7 @@ function loop(now){
   if(!playing||paused)return;
   animation=requestAnimationFrame(loop);
   const target=opt.target,delta=timer.frame(now,target);
-  // Poll even when capping rendering to 30 FPS so pause/reset responds
-  // promptly. Apply the freshest browser input before a flight step.
-  const current=drone;
-  if(navigator.getGamepads)readPad();
-  if(!playing||paused||current!==drone||!delta)return;
+  if(!delta)return;
   timer.advance(drone,delta,controls(),opt);
   updateThrottleGauge();
   sound.update(drone);draw();
@@ -398,8 +389,7 @@ function start(){
   if(!ready){queued=true;$('fly').textContent='Loading '+Math.round(progress*100)+'%';return}
   drone=new Drone(selected,opt.mode);
   updateThrottleGauge();
-  // Keep the already learned adaptive scale between launches to avoid
-  // repeating the heavy first frames on integrated graphics.
+  if(!playing)budget.reset(mobile,opt.target);
   if(!playing||paused)run();
   else resetInput();
 }

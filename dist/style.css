@@ -230,9 +230,6 @@ h3{margin:0}
   #hud{padding-inline:14px}
 }
 
-.padReadout{font:12px/1.45 Arial,sans-serif;color:#c6d7e3;overflow-wrap:anywhere;background:#0f1821;border:1px solid #364650;border-radius:8px;padding:9px;min-height:34px}
-@media(min-width:760px){#preferences .padReadout,#restoreControls{grid-column:1/-1}}
-
 /* Compact flight instrument: its meter is driven by actual in-game throttle,
    independent of raw stick position, camera tilt or the chosen throttle mode. */
 #throttleGauge{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:148px;padding:10px 10px 8px;border:1px solid #b1c8d044;border-radius:12px;background:#0b1724c9;box-shadow:0 5px 16px #0005;pointer-events:none;text-shadow:none;color:#eaf4fc}

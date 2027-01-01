@@ -19,18 +19,9 @@ export class FlightClock {
 export class FrameBudget {
   constructor(){this.reset(false,60)}
   reset(mobile,fps){this.scale=mobile&&fps===60?.88:1;this.stable=0;this.cooldown=0;this.restart()}
-  restart(){this.elapsed=0;this.frames=0;this.fps=0;this.slowFrames=0}
+  restart(){this.elapsed=0;this.frames=0;this.fps=0}
   record(delta,target,adaptive){
     this.frames++;this.elapsed+=delta;
-    // A long render stall feels like stick lag. Back the adaptive render
-    // budget off promptly after repeated severe frames, not after a full
-    // 650 ms reporting window. High and fixed Performance are unchanged.
-    if(adaptive&&delta>1000/target*2.25){
-      if(++this.slowFrames>=2){
-        this.scale=Math.max(.53,Math.round(this.scale*.79*100)/100);
-        this.stable=0;this.cooldown=4;this.slowFrames=0;
-      }
-    }else this.slowFrames=0;
     if(this.elapsed<650)return;
     const rate=this.frames*1000/this.elapsed;
     this.fps=Math.round(rate);this.elapsed=this.frames=0;

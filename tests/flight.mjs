@@ -153,7 +153,7 @@ const complete={
   mode:'Assisted',hour:17.75,fov:117,tilt:27,
   rates:{roll:{center:65,max:565,expo:53},pitch:{center:88,max:688,expo:15},yaw:{center:92,max:500,expo:22},
     throttle:{mid:63,expo:71},deadband:6,linked:false},
-  pad:false,throttleMode:'Hold',soundOn:false,props:.63,wind:.42,blur:1.1,volume:.35,quality:'Performance',telemetry:false,target:30,
+  pad:false,soundOn:false,props:.63,wind:.42,blur:1.1,volume:.35,quality:'Performance',telemetry:false,target:30,
   fullscreen:false,site:{x:12856.5,z:4331.14},track:'aaaa1111-aaaa-1111-aaaa-aaaa11111111'
 };
 assert.deepEqual(Object.keys(complete).sort(),Object.keys(settings()).sort());

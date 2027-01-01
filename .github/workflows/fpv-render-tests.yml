@@ -17,7 +17,7 @@ jobs:
           node-version: '24'
       - name: Physics, terrain, coast and ecological placement
         run: |
-          node tests/game-controls.mjs
+          node tests/original-controls.mjs
           node tests/throttle-gauge.mjs
           node tests/forest-lod.mjs
           node tests/flight.mjs
