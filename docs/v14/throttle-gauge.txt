@@ -1,0 +1,1 @@
+Throttle gauge: seven actual in-game values passed, no repeated writes, noninteractive touch-safe position

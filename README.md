@@ -26,6 +26,10 @@ Seven coordinated scenery upgrades: offline hydraulic, thermal and wind erosion;
 
 Restores the original gamepad mapping with fresh input sampled immediately before the simulation step. Flight settings includes **Restore original Acro controls**, a live readout of four stick axes and optional **Hold** throttle for spring-centred gamepads (the original absolute throttle remains default). Adaptive graphics responds earlier to severe frame stalls; terrain and the flight model are unchanged.
 
+## V14 · Throttle instrument and continuous woodland LOD
+
+A compact live throttle meter occupies the lower-right HUD, moving above touch controls when they are active. The woodland renderer keeps stable tree identities, adds projected-size hysteresis and crossfades old/new detail with complementary depth-writing coverage over 0.52 seconds. Bounded transition headroom prevents abrupt eviction. Unchanged buffer slots persist; near and far selection update independently. See [validation](docs/v14/forest-continuity.json) and [matched software CPU measurements](docs/v14/forest-performance.json).
+
 ## First flight
 
 On a phone, turn to landscape for more space between the sticks. Press **Fly now** to request full screen. If the browser blocks the request, the game fills the available window and the pause menu offers another try. Tap once to enable audio if your browser pauses the score.

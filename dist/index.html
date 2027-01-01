@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preload" as="image" href="media/1.webp">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <main id="game">
@@ -34,6 +34,15 @@
 <section id="hud" hidden>
   <div id="instruments"><div id="readout"><span id="airspeed"></span><span id="heights"></span></div><div id="fps"></div></div>
   <nav><button id="return" aria-label="Reset flight" title="Reset flight"></button><button id="pause" aria-label="Pause" title="Pause"></button></nav>
+  <div id="throttleGauge" role="meter" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="throttleGaugeHead"><span>THROTTLE</span><strong id="throttleValue" aria-hidden="true">0<span>%</span></strong></div>
+    <svg viewBox="0 0 136 54" class="throttleDial" aria-hidden="true">
+      <path class="throttleTrack" d="M 21 48 A 47 47 0 0 1 115 48" pathLength="100"/>
+      <path id="throttleArc" class="throttleArc" d="M 21 48 A 47 47 0 0 1 115 48" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+      <path class="throttleTicks" d="M 21 48 h 5 M 34.77 14.77 l 3.53 3.53 M 68 1 v 5 M 101.23 14.77 l -3.53 3.53 M 115 48 h -5"/>
+      <text x="14" y="52" text-anchor="end">0</text><text x="122" y="52">100</text>
+    </svg>
+  </div>
   <div id="edge" hidden>Map boundary</div>
   <div id="touch" hidden><div id="left" class="stick"><i></i></div><div id="right" class="stick"><i></i></div></div>
 </section>
@@ -129,6 +138,6 @@
 <div id="toast" role="status" hidden></div>
 </main>
 <audio id="music" loop preload="auto" src="media/snowline.mp3"></audio>
-<script type="module" src="./game.js?v=13"></script>
+<script type="module" src="./game.js?v=14"></script>
 </body>
 </html>

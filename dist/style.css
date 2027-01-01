@@ -232,3 +232,24 @@ h3{margin:0}
 
 .padReadout{font:12px/1.45 Arial,sans-serif;color:#c6d7e3;overflow-wrap:anywhere;background:#0f1821;border:1px solid #364650;border-radius:8px;padding:9px;min-height:34px}
 @media(min-width:760px){#preferences .padReadout,#restoreControls{grid-column:1/-1}}
+
+/* Compact flight instrument: its meter is driven by actual in-game throttle,
+   independent of raw stick position, camera tilt or the chosen throttle mode. */
+#throttleGauge{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:148px;padding:10px 10px 8px;border:1px solid #b1c8d044;border-radius:12px;background:#0b1724c9;box-shadow:0 5px 16px #0005;pointer-events:none;text-shadow:none;color:#eaf4fc}
+.throttleGaugeHead{height:24px;display:flex;align-items:center;justify-content:space-between;gap:5px}
+.throttleGaugeHead>span{font:700 10px/1 Arial,sans-serif;letter-spacing:.08em;color:#c8d5df}
+#throttleValue{font:700 24px/1 monospace;font-variant-numeric:tabular-nums;color:#fff}
+#throttleValue span{font-size:13px;color:#ffac78;margin-left:2px}
+.throttleDial{display:block;width:100%;height:auto;overflow:visible}
+.throttleTrack,.throttleArc{fill:none;stroke-width:6;stroke-linecap:round}
+.throttleTrack{stroke:#435462}
+.throttleArc{stroke:#ff9b55}
+.throttleTicks{fill:none;stroke:#dceaf2;stroke-width:1.1;opacity:.8}
+.throttleDial text{font:9px monospace;fill:#b9c9d5}
+/* Touch sticks occupy the bottom corners; the instrument sits just above. */
+#hud:has(#touch:not([hidden])) #throttleGauge{bottom:calc(max(env(safe-area-inset-bottom),6vh) + clamp(114px,28vmin,178px) + 12px);right:max(7vw,env(safe-area-inset-right));width:120px;padding:7px 8px 6px}
+
+#hud:has(#touch:not([hidden])) #throttleValue{font-size:19px}
+
+#hud:has(#touch:not([hidden])) .throttleGaugeHead>span{font-size:9px}
+@media(max-width:520px){#throttleGauge{right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:124px}}

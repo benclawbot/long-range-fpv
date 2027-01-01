@@ -18,6 +18,8 @@ jobs:
       - name: Physics, terrain, coast and ecological placement
         run: |
           node tests/game-controls.mjs
+          node tests/throttle-gauge.mjs
+          node tests/forest-lod.mjs
           node tests/flight.mjs
           node tests/geometry.mjs
           node tests/shore.mjs

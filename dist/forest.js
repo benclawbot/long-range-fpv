@@ -52,7 +52,10 @@ export function forestGround(x,z,view,n,ground,fields){
 // Two deterministic HLOD grids sample occupied 28m and 56m stands. Near
 // instances stay individually rooted while far groups contribute their canopy
 // coverage without requiring thousands of expensive authored leaf meshes.
-export function selectForest(view,n,low,quality,ground,fields,buckets=forestAssets.buckets,coarseBuckets=forestAssets.coarseBuckets){
+const treeKey=(row,kind=0)=>kind*2147483648+(row.z*2|0)*65536+(row.x*2|0);
+export const forestLimits=(low,quality)=>quality==='Performance'?[5,15,360,500]:low?[9,32,620,990]:[14,45,1000,1700];
+export const forestHardLimits=[20,60,1200,2040];
+export function selectForest(view,n,low,quality,ground,fields,buckets=forestAssets.buckets,coarseBuckets=forestAssets.coarseBuckets,hints,scopes={individual:true,clusters:true}){
  if(!buckets)return [];const perf=quality==='Performance',radius=perf?410:low?520:690,farBreak=perf?1180:low?1450:1750,farEnd=perf?2150:low?2750:3450,cam=view.pos;
  const [cx,,cz]=cam,rows=[],nearGroups=[],farGroups=[];
  function collect(source,min,max,kind,target){
@@ -63,23 +66,25 @@ export function selectForest(view,n,low,quality,ground,fields,buckets=forestAsse
    if(binD>max+182)continue;
    for(const row of forestRows(source,j*128+i)){
     const dx=row.x-cx,dz=row.z-cz,horizontal=Math.hypot(dx,dz);if(horizontal>max)continue;
-    const y=row.y??ground(row.x,row.z),dy=y+row.h*.48-cam[1],d=Math.hypot(dx,dy,dz);if(y<15||d<min||d>max)continue;
-    const forward=dx*view.f[0]+dy*view.f[1]+dz*view.f[2],right=dx*view.r[0]+dy*view.r[1]+dz*view.r[2],up=dx*view.u[0]+dy*view.u[1]+dz*view.u[2],margin=row.h*(row.scale||1.)+12;
+    const key=treeKey(row,kind),prior=hints?.get(key);const y=row.y??ground(row.x,row.z),dy=y+row.h*.48-cam[1],d=Math.hypot(dx,dy,dz);if(y<15||d<min||d>max)continue;
+    const forward=dx*view.f[0]+dy*view.f[1]+dz*view.f[2],right=dx*view.r[0]+dy*view.r[1]+dz*view.r[2],up=dx*view.u[0]+dy*view.u[1]+dz*view.u[2],margin=row.h*(row.scale||1.)+22+(prior!==undefined?8:0);
     if(forward< -margin||Math.abs(right)>forward*view.tx+margin||Math.abs(up)>forward*view.ty+margin)continue;
     const detail=row.h/Math.max(1,d)/Math.max(.60,view.ty);if(kind>0&&detail<.0016)continue;
-    const lod=kind>0?3:detail>(low?.25:.19)&&d<120?0:detail>(low?.095:.070)&&d<360?1:2;
+    // A tree already using a more detailed LOD retains it until 15% beyond
+    // the entry threshold. This prevents chatter around projected-size boundaries.
+    const nearT=(low?.25:.19)*(prior===0?.85:prior===undefined?1:1.12),midT=(low?.095:.070)*(prior===0||prior===1?.85:prior===undefined?1:1.12);
+    const lod=kind>0?3:detail>nearT&&d<(prior===0?138:120)?0:detail>midT&&d<(prior===0||prior===1?414:360)?1:2;
     // Stable world-space dithering makes transitions overlap without a hard frontier.
     let fade=kind===0?1-smooth(radius*.80,radius,d):kind===1?smooth(radius*.74,radius*.97,d)*(1-smooth(farBreak*.80,farBreak*1.07,d)):smooth(farBreak*.74,farBreak*.96,d)*(1-smooth(farEnd*.85,farEnd,d));
-    if(fade<=0)continue;target.push({row,d,lod,fade});
+    if(fade<=0)continue;target.push({row,d,lod,fade,key,kind,score:d*(prior===lod?.94:1)});
    }
   }
  }
- collect(buckets,0,radius,0,rows);
- collect(coarseBuckets?.[0],radius*.74,farBreak*1.07,1,nearGroups);
- collect(coarseBuckets?.[1],farBreak*.74,farEnd,2,farGroups);
- rows.sort((a,b)=>a.d-b.d);nearGroups.sort((a,b)=>a.d-b.d);farGroups.sort((a,b)=>a.d-b.d);
- const limits=perf?[5,15,360,500]:low?[9,32,620,990]:[14,45,1000,1700],used=[0,0,0,0],out=[];
- function append(q,k){used[k]++;const row=q.row;out.push({species:row.species,lod:k,x:row.x,z:row.z,h:row.h,root:forestGround(row.x,row.z,view,n,ground,fields),seed:row.seed,scale:row.scale||1,fade:q.fade,d:q.d});}
+ if(scopes.individual)collect(buckets,0,radius,0,rows);
+ if(scopes.clusters){collect(coarseBuckets?.[0],radius*.74,farBreak*1.07,1,nearGroups);collect(coarseBuckets?.[1],farBreak*.74,farEnd,2,farGroups);}
+ rows.sort((a,b)=>a.score-b.score);nearGroups.sort((a,b)=>a.score-b.score);farGroups.sort((a,b)=>a.score-b.score);
+ const limits=forestLimits(low,quality),used=[0,0,0,0],out=[];
+ function append(q,k){used[k]++;const row=q.row;out.push({key:q.key,kind:q.kind,species:row.species,lod:k,x:row.x,z:row.z,h:row.h,root:forestGround(row.x,row.z,view,n,ground,fields),seed:row.seed,scale:row.scale||1,fade:q.fade,d:q.d});}
  for(const q of rows){let k=q.lod;while(k<3&&used[k]>=limits[k])k++;if(k===3)continue;append(q,k);}
  // Reserve coverage for distant slopes rather than let a single near valley
  // exhaust the entire budget. Spend unused slots in either band afterwards.
@@ -88,6 +93,66 @@ export function selectForest(view,n,low,quality,ground,fields,buckets=forestAsse
  for(;farUsed<farGroups.length&&used[3]<limits[3];farUsed++)append(farGroups[farUsed],3);
  for(;nearUsed<nearGroups.length&&used[3]<limits[3];nearUsed++)append(nearGroups[nearUsed],3);
  return out;
+}
+// Temporal transitions retain the same world-space tree identity through all
+// detailed LODs. A 0.52s transition is evaluated in the vertex shader (not a
+// CPU rebuild per frame). The old and new representations receive disjoint
+// complementary pixel masks, preserving depth writes without alpha sorting.
+const transitionSeconds=.52,epsilon=1e-5;
+const emptyWeights=()=>[0,0,0,0];
+const weightsFor=row=>row?emptyWeights().map((_,k)=>k===row.lod?row.fade:0):emptyWeights();
+const covered=w=>w.some(x=>x>epsilon);
+function treeAt(state,time){
+ const t=smooth(0,transitionSeconds,time-state.start);
+ return {weights:state.from.map((v,i)=>mix(v,state.to[i],t)),root:mix(state.rootFrom,state.row.root,t),scale:mix(state.scaleFrom,state.row.scale,t)};
+}
+function interval(weights,k){let lo=0;for(let i=0;i<k;i++)lo+=weights[i];return [lo,lo+weights[k]];}
+function makeState(row,from,to,start,rootFrom,scaleFrom,finished=false){
+ const state={row,from,to,start,rootFrom,scaleFrom,finished,instances:[]};
+ // Cache unchanged GPU records: only transitions actually retargeted or
+ // completed allocate new instance attributes; no per-tree frame garbage.
+ for(let k=0;k<4;k++)if(from[k]>epsilon||to[k]>epsilon)state.instances.push({...row,lod:k,mask:[...interval(from,k),...interval(to,k)],timing:[start,1/transitionSeconds,rootFrom,scaleFrom]});
+ return state;
+}
+export class ForestTransitions{
+ constructor(){this.states=new Map();this.next=Infinity;this.deferred=0;this.lastRows=null;}
+ hints(scope='all'){const m=new Map();for(const [key,s] of this.states)if((scope==='all'||(scope==='near'?s.row.kind===0:s.row.kind!==0))&&covered(s.to))m.set(key,s.row.lod);return m;}
+ reset(rows,time){this.states.clear();this.lastRows=rows;for(const row of rows){const w=weightsFor(row);this.states.set(row.key,makeState(row,w,w,time-transitionSeconds,row.root,row.scale,true));}}
+ retarget(rows,time,limits,reset=false){
+  if(reset){this.reset(rows,time);return this.instances(time);}
+  const desired=this.lastRows===rows?null:new Set(rows.map(row=>row.key)),active=[0,0,0,0];this.lastRows=rows;this.deferred=0;
+  for(let [key,s] of this.states){
+    if(!s.finished&&time>=s.start+transitionSeconds-1e-6){if(!covered(s.to)){this.states.delete(key);continue;}
+      // Surviving shader records already clamp to the destination. Preserve
+      // them byte-for-byte; prune only completed outgoing LODs.
+      s.instances=s.instances.filter(x=>s.to[x.lod]>epsilon);s.from=s.to;s.start=time-transitionSeconds;s.rootFrom=s.row.root;s.scaleFrom=s.row.scale;s.finished=true;}
+    for(const x of s.instances)active[x.lod]++;
+  }
+  const room=limits[0]<=5?[3,7,90,150]:limits[0]<=9?[4,10,140,230]:[6,15,200,340],cap=limits.map((n,k)=>Math.min(forestHardLimits[k],n+room[k]));
+  const change=(key,s,row)=>{
+   const at=s?treeAt(s,time):{weights:emptyWeights(),root:row.root,scale:row.scale},target=weightsFor(row);
+   const flags=[false,false,false,false];if(s)for(const old of s.instances)flags[old.lod]=true;
+   // Never drop visible instances to make room for a new LOD. If the overlap
+   // headroom is full, wait for one of the old fades to finish, then retry.
+   for(let k=0;k<4;k++)if((at.weights[k]>epsilon||target[k]>epsilon)&&!flags[k]&&active[k]>=cap[k]){this.deferred++;return;}
+   for(let k=0;k<4;k++)active[k]+=Number(at.weights[k]>epsilon||target[k]>epsilon)-Number(flags[k]);
+   this.states.set(key,makeState(row||s.row,at.weights,target,time,at.root,at.scale));
+  };
+  // Exits start first and free slots as their time fades complete.
+  if(desired)for(const [key,s] of this.states)if(!desired.has(key)&&covered(s.to))change(key,s,null);
+  for(const row of rows){const s=this.states.get(row.key);if(!s||s.row===row&&covered(s.to))continue;
+   const oldLOD=s.row.lod;if(!covered(s.to)||oldLOD!==row.lod||Math.abs(s.to[row.lod]-row.fade)>.018||Math.abs(s.row.root-row.root)>.22||Math.abs(s.row.scale-row.scale)>.03)change(row.key,s,row);}
+  // New entries are in nearest-first order from the bounded driver selection.
+  for(const row of rows)if(!this.states.has(row.key))change(row.key,null,row);
+  const result=this.instances(time);if(this.deferred&&!Number.isFinite(this.next))this.next=time+.28;return result;
+ }
+ instances(time){const result=[];this.next=Infinity;
+  for(const s of this.states.values()){
+   if(!s.finished&&s.instances.some(x=>s.to[x.lod]<=epsilon))this.next=Math.min(this.next,Math.ceil((s.start+transitionSeconds+.001)*10)/10);
+   for(const row of s.instances)result.push(row);
+  }
+  return result;
+ }
 }
 function farMesh(species){const result=[];const frame=species===1?.52:species===2?.95:.44;
  for(let i=0;i<3;i++){const a=i*Math.PI/3,x=Math.cos(a)*frame,z=Math.sin(a)*frame;const corners=[[-x,0,-z,0,1],[x,0,z,1,1],[x,1,z,1,0],[-x,1,-z,0,0]];
@@ -107,16 +172,55 @@ export function makeForestRenderer(gl,program,shaders,texture,units,fields,groun
  for(let species=0;species<3;species++)for(let lod=0;lod<4;lod++){
   const detail=a.meta.models[species].lods[lod===0?'near':'medium'];const geom=lod>=2?farMesh(species):a.mesh.subarray(detail.first*12,(detail.first+detail.count)*12),vao=gl.createVertexArray();gl.bindVertexArray(vao);const vbo=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,geom,gl.STATIC_DRAW);
   for(const [index,size,off] of [[0,3,0],[1,3,12],[2,2,24],[3,3,32],[4,1,44]]){gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,size,gl.FLOAT,false,48,off)}
-  const inst=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,inst);const storage=new Float32Array((lod===3?1700:lod===2?1000:64)*8);gl.bufferData(gl.ARRAY_BUFFER,storage.byteLength,gl.DYNAMIC_DRAW);for(const [index,off] of [[5,0],[6,16]]){gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,4,gl.FLOAT,false,32,off);gl.vertexAttribDivisor(index,1)}
-  batches.push({vao,inst,storage,count:0,verts:geom.length/12,lod,species});gl.bindVertexArray(null);
+  const inst=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,inst);const storage=new Float32Array(forestHardLimits[lod]*16);gl.bufferData(gl.ARRAY_BUFFER,storage.byteLength,gl.DYNAMIC_DRAW);for(const [index,off] of [[5,0],[6,16],[7,32],[8,48]]){gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,4,gl.FLOAT,false,64,off);gl.vertexAttribDivisor(index,1)}
+  batches.push({vao,inst,storage,count:0,verts:geom.length/12,lod,species,slots:[],slotByKey:new Map(),incoming:new Map()});gl.bindVertexArray(null);
  }
- let prev=null,quality='',lastCompact=false;const stats={trees:0,triangles:0,draws:0};
- function update(view,opt,scale=1,compact=low){
-  const effective=opt.quality==='Adaptive'&&scale<.72?'Performance':opt.quality;
-  if(prev&&lastCompact===compact&&quality===effective&&Math.hypot(...view.pos.map((v,i)=>v-prev.pos[i]))<(view.agl>180?15:9)&&view.f.reduce((v,x,i)=>v+x*prev.f[i],0)>.9975&&Math.abs(view.tx-prev.tx)<.03&&Math.abs(view.ty-prev.ty)<.03)return;
-  prev={pos:[...view.pos],f:[...view.f],tx:view.tx,ty:view.ty};quality=effective;lastCompact=compact;const candidates=selectForest(view,compact?44:66,compact,effective,ground,fields);for(const q of batches)q.count=0;stats.trees=stats.triangles=stats.draws=0;
-  for(const row of candidates){const q=batches[row.species*4+row.lod],i=q.count++*8;q.storage.set([row.x,row.root,row.z,row.h,row.seed*6.2831853,row.seed,row.fade,row.scale],i)}
-  for(const q of batches)if(q.count){gl.bindBuffer(gl.ARRAY_BUFFER,q.inst);gl.bufferSubData(gl.ARRAY_BUFFER,0,q.storage.subarray(0,q.count*8));stats.trees+=q.count;stats.triangles+=q.verts*q.count/3;stats.draws++}
+ let prev=null,farPrev=null,quality='',lastCompact=false,lastNow=-Infinity,desired=[],cachedTrees=[],cachedClusters=[],limits=forestLimits(low,'Adaptive');const transition=new ForestTransitions(),stats={trees:0,triangles:0,draws:0,transitioning:0,deferred:0,uploadedBytes:0,uploadCalls:0};
+ function upload(q){
+  const slots=q.slots,indices=q.slotByKey,incoming=q.incoming;
+  if(slots.length===incoming.size&&slots.every(row=>incoming.get(row.key)===row))return;
+  const dirty=new Set();
+  // Preserve indices for unchanged trees. Remove with swap of the last slot
+  // to retain a contiguous instanced range, then update just the changed
+  // records. Shader time advances every crossfade without CPU buffer writes.
+  for(let i=slots.length-1;i>=0;i--)if(!incoming.has(slots[i].key)){
+   indices.delete(slots[i].key);const last=slots.pop();if(i<slots.length){slots[i]=last;indices.set(last.key,i);dirty.add(i);}}
+  for(const [key,row] of incoming){let i=indices.get(key);if(i===undefined){i=slots.length;slots.push(row);indices.set(key,i);dirty.add(i);}else if(slots[i]!==row){slots[i]=row;dirty.add(i);}}
+  q.count=slots.length;if(q.count>forestHardLimits[q.lod])throw Error('Forest transition budget');
+  const changed=[...dirty].filter(i=>i<q.count).sort((a,b)=>a-b);if(!changed.length)return;
+  for(const i of changed){const row=slots[i];q.storage.set([row.x,row.root,row.z,row.h,row.seed*6.2831853,row.seed,row.fade,row.scale,...row.mask,...row.timing],i*16);}
+  const spans=[];let begin=changed[0],end=begin+1;for(const i of changed.slice(1)){if(i-end<=2)end=i+1;else{spans.push([begin,end]);begin=i;end=i+1;}}spans.push([begin,end]);
+  gl.bindBuffer(gl.ARRAY_BUFFER,q.inst);
+  // Avoid trading one large upload for dozens of driver calls. Merge short
+  // gaps and use a full contiguous upload only when most slots changed.
+  if(spans.length>8||changed.length>q.count*.55){spans.length=0;spans.push([0,q.count]);}
+  for(const [a,b] of spans){gl.bufferSubData(gl.ARRAY_BUFFER,a*64,q.storage.subarray(a*16,b*16));stats.uploadCalls++;stats.uploadedBytes+=(b-a)*64;}
+ }
+ function update(view,opt,scale=1,compact=low,time=0){
+  const effective=opt.quality==='Adaptive'&&scale<.72?'Performance':opt.quality,elapsed=time-lastNow;
+  const distance=prev?Math.hypot(...view.pos.map((v,i)=>v-prev.pos[i])):Infinity;
+  // Initial render or a scene/clock discontinuity must not carry the last
+  // location's canopy into the new view. A normal flight never clears it.
+  const reset=!prev||elapsed<-.01||distance>120,change=lastCompact!==compact||quality!==effective;
+  const nearDue=reset||change||distance>(view.agl>180?15:8)||view.f.reduce((v,x,i)=>v+x*prev.f[i],0)<.9982||Math.abs(view.tx-prev.tx)>.025||Math.abs(view.ty-prev.ty)>.025;
+  const farDue=reset||change||!farPrev||Math.hypot(...view.pos.map((v,i)=>v-farPrev.pos[i]))>(compact?42:30)||view.f.reduce((v,x,i)=>v+x*farPrev.f[i],0)<.993||Math.abs(view.tx-farPrev.tx)>.06||Math.abs(view.ty-farPrev.ty)>.06;
+  lastNow=time;if(!nearDue&&!farDue&&time<transition.next)return;
+  if(nearDue||farDue){
+   quality=effective;lastCompact=compact;limits=forestLimits(compact,effective);
+   const snapshot=()=>({pos:[...view.pos],f:[...view.f],tx:view.tx,ty:view.ty,time});
+   // In normal flight do the near and far searches on separate frames when
+   // both are due. Far groups cover kilometers and use much wider 28/56m
+   // cells, so their refresh can safely lag the precise near tree selection.
+   // Only a fresh scene/quality change needs both at once.
+   if(reset||change){const selected=selectForest(view,compact?44:66,compact,effective,ground,fields,forestAssets.buckets,forestAssets.coarseBuckets,reset?undefined:transition.hints());
+    prev=farPrev=snapshot();cachedTrees=selected.filter(x=>x.lod!==3);cachedClusters=selected.filter(x=>x.lod===3);}
+   else if(nearDue&&!(farDue&&time-farPrev.time>.36)){prev=snapshot();cachedTrees=selectForest(view,compact?44:66,compact,effective,ground,fields,forestAssets.buckets,forestAssets.coarseBuckets,transition.hints('near'),{individual:true,clusters:false});}
+   else{farPrev=snapshot();cachedClusters=selectForest(view,compact?44:66,compact,effective,ground,fields,forestAssets.buckets,forestAssets.coarseBuckets,transition.hints('far'),{individual:false,clusters:true});}
+   desired=[...cachedTrees,...cachedClusters];
+  }
+  const current=transition.retarget(desired,time,limits,reset);for(const q of batches)q.incoming.clear();stats.trees=stats.triangles=stats.draws=stats.transitioning=stats.uploadedBytes=stats.uploadCalls=0;stats.deferred=transition.deferred;
+  for(const row of current){const q=batches[row.species*4+row.lod];q.incoming.set(row.key,row);if(Math.abs(row.mask[0]-row.mask[2])+Math.abs(row.mask[1]-row.mask[3])>epsilon)stats.transitioning++;}
+  for(const q of batches){upload(q);if(q.count){stats.trees+=q.count;stats.triangles+=q.verts*q.count/3;stats.draws++;}}
  }
  function paint(view,time,lighting,shadows,toShadow=false){
   const p=toShadow?shadow:obj,l=p.loc;gl.useProgram(p.id);if(l.forestShadow)gl.uniform1i(l.forestShadow,toShadow?1:0);if(l.camera)gl.uniform3fv(l.camera,view.pos);if(l.lens)gl.uniform2f(l.lens,view.tx,view.ty);if(l.basis)gl.uniformMatrix3fv(l.basis,false,[...view.r,...view.u,...view.f]);if(l.time)gl.uniform1f(l.time,time);

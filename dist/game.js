@@ -337,6 +337,17 @@ function controls(){
   padThrottle=r.padThrottle;
   return r.input;
 }
+let lastThrottlePercent=-1;
+function updateThrottleGauge(){
+  if(!drone)return;
+  const percent=Math.round(clamp(Number.isFinite(drone.throttle)?drone.throttle:0,0,1)*100);
+  if(percent===lastThrottlePercent)return;
+  lastThrottlePercent=percent;
+  $('throttleValue').firstChild.nodeValue=String(percent);
+  $('throttleArc').setAttribute('stroke-dashoffset',String(100-percent));
+  $('throttleGauge').setAttribute('aria-valuenow',String(percent));
+  $('throttleGauge').setAttribute('aria-valuetext',percent+' percent');
+}
 function draw(subject=drone){
   const aspect=innerWidth/innerHeight;
   const pixels=soft?126000:mobile?1050000:2400000;
@@ -356,6 +367,7 @@ function loop(now){
   if(navigator.getGamepads)readPad();
   if(!playing||paused||current!==drone||!delta)return;
   timer.advance(drone,delta,controls(),opt);
+  updateThrottleGauge();
   sound.update(drone);draw();
   budget.record(delta,target,opt.quality==='Adaptive');
   if(now-lastHud>=100){
@@ -375,6 +387,7 @@ function run(){
   $('paused').close();
   $('home').hidden=true;
   canvas.hidden=$('hud').hidden=false;
+  updateThrottleGauge();
   $('touch').hidden=!mobile;
   resetInput();
   timer.reset(performance.now());lastHud=-Infinity;budget.restart();
@@ -384,6 +397,7 @@ function start(){
   if(!playing&&opt.fullscreen&&!isFull()&&!queued)fullscreen(true,true);
   if(!ready){queued=true;$('fly').textContent='Loading '+Math.round(progress*100)+'%';return}
   drone=new Drone(selected,opt.mode);
+  updateThrottleGauge();
   // Keep the already learned adaptive scale between launches to avoid
   // repeating the heavy first frames on integrated graphics.
   if(!playing||paused)run();

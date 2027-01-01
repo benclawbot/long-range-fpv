@@ -1,0 +1,54 @@
+{
+  "Adaptive": {
+    "before": {
+      "frames": 170,
+      "uploads": 24,
+      "medianAllMs": 0.001042000000097687,
+      "p95AllMs": 6.30652699999996,
+      "medianUpdateMs": 5.5568490000000565,
+      "p95UpdateMs": 8.827668000000017,
+      "uploadBytes": 1872416,
+      "uploadCalls": 192,
+      "peakTrees": 2695,
+      "peakForestTriangles": 87824
+    },
+    "after": {
+      "frames": 170,
+      "uploads": 68,
+      "medianAllMs": 0.003023999999982152,
+      "p95AllMs": 9.016409000000067,
+      "medianUpdateMs": 3.050139999999942,
+      "p95UpdateMs": 20.245038000000022,
+      "uploadBytes": 3433792,
+      "uploadCalls": 679,
+      "peakTrees": 2902,
+      "peakForestTriangles": 113104
+    }
+  },
+  "Performance": {
+    "before": {
+      "frames": 170,
+      "uploads": 24,
+      "medianAllMs": 0.0004209999999602587,
+      "p95AllMs": 1.483773000000042,
+      "medianUpdateMs": 1.455361000000039,
+      "p95UpdateMs": 2.6480200000000877,
+      "uploadBytes": 604704,
+      "uploadCalls": 192,
+      "peakTrees": 880,
+      "peakForestTriangles": 30112
+    },
+    "after": {
+      "frames": 170,
+      "uploads": 68,
+      "medianAllMs": 0.0018330000000332802,
+      "p95AllMs": 1.5663059999999405,
+      "medianUpdateMs": 0.5426190000000588,
+      "p95UpdateMs": 2.299178999999981,
+      "uploadBytes": 1033088,
+      "uploadCalls": 601,
+      "peakTrees": 995,
+      "peakForestTriangles": 42864
+    }
+  }
+}

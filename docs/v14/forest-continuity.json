@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "treeRecords": 791722,
+  "movingFrames": 100,
+  "lodChanges": 399,
+  "trackedIntervals": 246751,
+  "discontinuities": 0,
+  "peakLods": [
+    20,
+    60,
+    1065,
+    1886
+  ],
+  "peakTransition": 2371,
+  "capacityDeferred": 1080,
+  "updateMedianMs": 8.523294000000078,
+  "updateP95Ms": 18.07814600000006,
+  "transitionSeconds": 0.52
+}

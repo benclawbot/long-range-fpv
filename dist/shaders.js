@@ -912,7 +912,9 @@ vec4 forestSample(vec2 uv,int t){
  if(wood(t))return textureGrad(forestAtlas,p,dFdx(uv)*r.zw,dFdy(uv)*r.zw);
  return texture(forestAtlas,p);
 }
-float forestHash(vec3 p){return fract(52.9829189*fract(dot(floor(p*11.),vec3(.06711056,.00583715,.0399))));}
+// Matching old/new models use the same stable pixel mask, so only one
+// representation can cover an overlapping fragment during a crossfade.
+float forestDither(vec2 p,float seed){return fract(52.9829189*fract(dot(floor(p)+vec2(seed*211.,seed*89.),vec2(.06711056,.00583715))));}
 `;
 export const forestVS=precision+projection+`
 layout(location=0)in vec3 point;
@@ -922,23 +924,27 @@ layout(location=3)in vec3 sourceTint;
 layout(location=4)in float sourceTag;
 layout(location=5)in vec4 root;
 layout(location=6)in vec4 variation;
+layout(location=7)in vec4 transitionMask;
+layout(location=8)in vec4 transitionTiming;
 uniform int forestShadow;
 out vec3 position;
 out vec3 normal;
 out vec2 uvTree;
 out vec3 tint;
-out float fadeTree;
+flat out vec2 fadeInterval;
+flat out float treeSeed;
 out float trunkHeight;
 flat out int treeTag;
 void main(){
  float cs=cos(variation.x),sn=sin(variation.x);mat2 yaw=mat2(cs,sn,-sn,cs);
  vec3 localPoint=point;vec2 offset=yaw*point.xz;
  float gust=sin(time*1.16+root.x*.027+root.z*.014)*.037+sin(time*2.17+variation.y*6.28)*.017;
- offset*=max(1.,variation.w);
+ float blend=smoothstep(0.,1.,(time-transitionTiming.x)*transitionTiming.y);
+ offset*=max(1.,mix(transitionTiming.w,variation.w,blend));
  offset+=vec2(.78,.62)*gust*point.y*point.y*(1.-smoothstep(180.,650.,distance(root.xyz,camera)));
- position=vec3(root.x+offset.x*root.w,root.y+point.y*root.w,root.z+offset.y*root.w);
+ position=vec3(root.x+offset.x*root.w,mix(transitionTiming.z,root.y,blend)+point.y*root.w,root.z+offset.y*root.w);
  vec2 nn=yaw*sourceNormal.xz;normal=normalize(vec3(nn.x,sourceNormal.y,nn.y));
- tint=sourceTint*mix(vec3(.84,.95,.88),vec3(1.13,1.04,.81),variation.y);uvTree=sourceUV;treeTag=int(sourceTag+.5);fadeTree=variation.z;trunkHeight=point.y;
+ tint=sourceTint*mix(vec3(.84,.95,.88),vec3(1.13,1.04,.81),variation.y);uvTree=sourceUV;treeTag=int(sourceTag+.5);fadeInterval=mix(transitionMask.xy,transitionMask.zw,blend);treeSeed=variation.y;trunkHeight=point.y;
  gl_Position=forestShadow==1?vec4(lightCoords(position),1.):project(position);
 }`;
 export const forestFS=precision+projection+groundShading+forestMaterials+`
@@ -946,12 +952,13 @@ in vec3 position;
 in vec3 normal;
 in vec2 uvTree;
 in vec3 tint;
-in float fadeTree;
+flat in vec2 fadeInterval;
+flat in float treeSeed;
 in float trunkHeight;
 flat in int treeTag;
 out vec4 result;
 void main(){
- vec4 tex=forestSample(uvTree,treeTag);float fade=fadeTree;if(treeTag>=210)fade*=smoothstep(.26,.57,normalize(camera-position).y);if(tex.a<.32||forestHash(position)>fade)discard;
+ vec4 tex=forestSample(uvTree,treeTag);float hi=fadeInterval.y;if(treeTag>=210)hi=mix(fadeInterval.x,hi,smoothstep(.26,.57,normalize(camera-position).y));float mask=forestDither(gl_FragCoord.xy,treeSeed);if(tex.a<.32||mask<fadeInterval.x||mask>=hi)discard;
  vec3 n=normalize(normal);float leaf=wood(treeTag)?0.:1.;
  // Leaf card normals approximate rounded canopies, not flat sunny sheets.
  n=normalize(mix(n,vec3(0.,1.,0.),leaf*.25));
@@ -965,7 +972,8 @@ void main(){
 export const forestShadowFS=precision+forestMaterials+`
 in vec3 position;
 in vec2 uvTree;
-in float fadeTree;
+flat in vec2 fadeInterval;
+flat in float treeSeed;
 flat in int treeTag;
-void main(){if(forestSample(uvTree,treeTag).a<.32||forestHash(position)>fadeTree)discard;}
+void main(){float mask=forestDither(gl_FragCoord.xy,treeSeed);if(forestSample(uvTree,treeTag).a<.32||mask<fadeInterval.x||mask>=fadeInterval.y)discard;}
 `;

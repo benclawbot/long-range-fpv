@@ -189,7 +189,7 @@ export function webRenderer(gl,low){
       lastHour=opt.hour;
     }
     lighting.shadeCenter=shadeCenter||pos;
-    forest?.update(view,opt,scale,compact);
+    forest?.update(view,opt,scale,compact,time);
     function draw(obj,count,side=0,spacing=0){
       gl.useProgram(obj.id);
       const l=obj.loc;
