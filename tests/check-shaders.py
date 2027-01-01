@@ -14,7 +14,7 @@ ctx=c_void_p(e.eglCreateContext(d,config,None,ints(0x3098,3,0x3038)))
 surf=c_void_p(e.eglCreatePbufferSurface(d,config,ints(0x3057,32,0x3056,32,0x3038)))
 assert e.eglMakeCurrent(d,surf,surf,ctx)
 src=json.loads(subprocess.check_output(['node','--input-type=module','-e','import * as s from "./dist/shaders.js";console.log(JSON.stringify(s))']))
-for key in ['land','sea','post','sky','scatter','shadow','spray','forest','forestShadow']:
+for key in ['land','sea','post','sky','scatter','shadow','spray','falls','forest','forestShadow']:
  prog=g.glCreateProgram()
  for name,type in [(('screen' if key in ['post','sky'] else 'forest' if key=='forestShadow' else key)+'VS',35633),(('depth' if key.startswith('shadow') else key)+'FS',35632)]:
   shader=g.glCreateShader(type)

@@ -16,7 +16,7 @@ const near=(x,y,tol=1e-8)=>assert.ok(Math.abs(x-y)<tol,x+' != '+y);
 const dot=(a,b)=>a.reduce((t,v,i)=>t+v*b[i],0);
 const neutral={yaw:0,pitch:0,bank:0,lift:0};
 const opt=settings({rates:presets.Betaflight});
-const level=()=>new Drone({x:31000,z:7800,agl:2000,yaw:0,pitch:0,speed:0},'Acro');
+const level=()=>{const craft=new Drone({x:31000,z:7800,agl:2000,yaw:0,pitch:0,speed:0},'Acro'); craft.level();return craft;};
 function advance(d,n,input={},options=opt){
   for(let i=0;i<n;i++)d.step(STEP,{...neutral,...input},options,i*STEP);
 }
@@ -54,7 +54,7 @@ for(const key of ['yaw','bank','pitch']){
 craft=level();rotateBody(craft,0,0,Math.PI/2);rotateBody(craft,Math.PI/2,0,0);near(craft.forward[1],-1);
 craft=level();rotateBody(craft,0,0,Math.PI);advance(craft,24,{absolute:.5});
 assert.ok(craft.vel[1]<-1.9);near(craft.up[1],-1);
-craft=level();advance(craft,1,{absolute:0});assert.ok(craft.rpm>0&&craft.rpm<1);
+craft=level();craft.level();advance(craft,1,{absolute:0});assert.ok(craft.rpm>0&&craft.rpm<1);
 advance(craft,239);assert.ok(craft.vel[1]<-8.5&&craft.vel[1]>-9.81);
 craft=level();craft.throttle=0;craft.rpm=0;advance(craft,1);near(craft.vel[1],-9.81*STEP);
 craft=level();advance(craft,100,{absolute:.69});const held=craft.throttle;
@@ -88,7 +88,7 @@ assert.ok(budget.scale>low);
 console.log('Identical flight replay at 24–144 FPS, 30/60 pacing and adaptive recovery OK');
 for(const site of sites)for(const mode of ['Acro','Assisted']){
   const d=new Drone(site,mode);
-  if(mode==='Acro')near(d.rpm**2*d.up[1],1);
+  if(mode==='Acro'){near(d.throttle,0);near(d.rpm,0);}
   for(let i=0;i<4000;i++){
     d.step(STEP,{pitch:Math.cos(i/158),bank:Math.sin(i/49),yaw:Math.cos(i/111),lift:0,absolute:i%540/540},{mode},i*STEP);
     assert.ok(d.agl>=1.399&&d.edge>=3.999&&d.pos.every(Number.isFinite));

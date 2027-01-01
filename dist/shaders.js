@@ -269,75 +269,28 @@ in vec3 normal;
 in vec2 localLight;
 out vec4 result;
 vec3 sampleMat(vec2 uv,float kind){return texture(mats,vec3(uv,kind),.03).rgb;}
-// Real-time water optic on the authored fall surface. Fine free particles
-// are shaded separately; this thin liquid sheet retains the underlying rock.
+// Waterfall banks only: the actual falling water is a separate surface mesh.
 vec3 cascade(vec3 col,vec2 p,vec3 illumination,vec3 surfaceN,float sunVisibility){
   int id=p.x<25450.?0:p.x<26100.?1:p.x<27400.?2:3;
-  vec4 lip=lips[id];
-  vec2 q=p-lip.xy;
-  float run=sizes[id].x;
-  float along=dot(q,lip.zw);
+  vec2 q=p-lips[id].xy;
+  float along=dot(q,lips[id].zw),run=sizes[id].x;
   float lateral=dot(q,fallSide(id));
   if(abs(lateral)>38.||along< -8.||along>run+25.)return col;
-  float t=clamp(along/run,0.,1.);
-  float x=lateral+fallDrift(along,id);
-  float width=fallWidth(along,id);
-  float speed=mix(1.7,4.2,sqrt(t));
-  float flow=along-position.y*.65;
-  // Advected turbulent flow: separate thin streaks, hydraulic knots and
-  // darker clear channels, at unrelated physical scales.
-  vec2 stream=vec2(x*.48,flow*.021-time*speed*.54);
-  vec3 a=texture(mats,vec3(stream,3.)).rgb;
-  vec3 b=texture(mats,vec3(stream*vec2(2.13,2.74)+vec2(.018*time,-.37*time),3.)).rgb;
-  float ribbons=smoothstep(.20,.75,a.r*.77+b.r*.65);
-  float micro=smoothstep(.20,.87,b.r+.22*a.r);
-  float edge=abs(x)/max(width,1.)+.19*(.5-b.r);
+  float x=lateral+fallDrift(along,id),width=fallWidth(along,id);
   float ends=smoothstep(-3.,3.,along)*(1.-smoothstep(run-4.,run+6.,along));
-  vec2 poolXY=vec2(lateral*.77,along-run);
-  float pool=length(poolXY)/sizes[id].y;
-  vec2 poolUV=poolXY*.16+vec2(.018*time,-.075*time);
-  float swirls=texture(mats,vec3(poolUV,3.)).r;
-  float basin=1.-smoothstep(.60,1.38,pool+.15*swirls);
-  float water=(1.-smoothstep(.65,1.04,edge))*ends;
-  float wet=(1.-smoothstep(.80,1.80,edge))*ends;
-  if(max(water,max(wet,basin))<.002)return col;
-  // Wet rock darkening and actual photographic sky reflection. Reflect
-  // from the perturbed liquid normal, not a fixed saturated teal overlay.
-  vec3 side=normalize(vec3(lip.w,0.,-lip.z));
-  vec3 tangent=normalize(cross(surfaceN,side));
-  vec3 liquidN=normalize(surfaceN+side*((a.r-b.r)*.24)+tangent*((b.g-a.g)*.32));
-  vec3 view=normalize(camera-position);
-  float facing=max(0.,dot(view,liquidN));
-  float F=.0204+.9796*pow(1.-facing,5.);
-  vec3 reflected=reflect(-view,liquidN);
-  vec3 refl=skyColor(normalize(vec3(reflected.x,max(.012,reflected.y),reflected.z)));
-  vec3 halfVec=normalize(view+sunDir);
-  float glint=pow(max(0.,dot(halfVec,liquidN)),mix(24.,135.,1.-micro));
-  float skyVisible=.44+.56*max(0.,liquidN.y);
-  vec3 wetRock=col*(1.-.42*wet);
-  vec3 under=wetRock*vec3(.78,.90,.91)+vec3(.020,.041,.043)*illumination;
-  vec3 clearWater=sqrt(mix(under*under,refl*refl,F*.88));
-  clearWater+=sqrt(solar)*glint*sunVisibility*.47;
-  float aerated=smoothstep(.32,.86,ribbons*.70+micro*.58+.18*t);
-  aerated*=.82+.18*sin(along*.29+time*2.1);
-  aerated*=1.-smoothstep(.81,1.06,edge);
-  vec3 foamTint=mix(vec3(.72,.82,.84),vec3(.995,1.,1.),micro);
-  vec3 white=foamTint*illumination*(.87+.13*skyVisible);
-  float core=1.-smoothstep(.22,.96,edge);
-  vec3 sheet=mix(clearWater,white,clamp(.10+.44*core+.50*aerated,0.,.94));
-  // Pool has a distinct horizontal reflecting normal and turbulent white
-  // impact centre. The outer water remains transparent, with broken foam.
-  vec3 plunge=wetRock;
-  if(basin>.002){
-    float poolFoam=smoothstep(.38,.93,swirls+.37*(1.-pool));
-    vec3 poolN=normalize(vec3((a.r-.5)*.19,1.,(b.r-.5)*.19));
-    vec3 poolRef=reflect(-view,poolN);
-    float poolF=.02+.98*pow(1.-max(0.,dot(view,poolN)),5.);
-    vec3 poolSky=skyColor(normalize(vec3(poolRef.x,max(.012,poolRef.y),poolRef.z)));
-    vec3 poolBody=mix(wetRock*vec3(.63,.83,.85),poolSky,poolF*.85);
-    plunge=mix(poolBody,white,.25+.66*poolFoam);
-  }
-  return mix(mix(wetRock,plunge,basin),sheet,water);
+  float wet=(1.-smoothstep(.58,1.46,abs(x)/max(width,1.)))*ends;
+  float pool=length(vec2(lateral*.77,along-run))/sizes[id].y;
+  float basin=(1.-smoothstep(.64,1.25,pool))*smoothstep(.28,.82,abs(surfaceN.y));
+  vec3 damp=col*(1.-.46*max(wet,basin));
+  if(basin<.002)return damp;
+  vec2 uv=vec2(lateral*.77,along-run)*.18+vec2(.018*time,-.075*time);
+  float a=texture(mats,vec3(uv,3.)).r,b=texture(mats,vec3(uv*2.15+vec2(.14*time,0.),3.)).r;
+  vec3 view=normalize(camera-position),n=normalize(vec3((a-.5)*.21,1.,(b-.5)*.21));
+  vec3 r=reflect(-view,n);
+  float F=.02+.98*pow(1.-max(0.,dot(view,n)),5.);
+  vec3 body=mix(damp*vec3(.65,.85,.9),skyColor(normalize(vec3(r.x,max(.012,r.y),r.z))),F);
+  float foam=smoothstep(.25,.79,a*.8+b*.4+.35*(1.-pool));
+  return mix(damp,mix(body,vec3(.93,.96,.98)*illumination,.18+.75*foam),basin);
 }
 // Tangent gradients from the same scans as the color layers. Mirrored
 // repeats reverse the appropriate component of each normal.
@@ -971,6 +924,111 @@ void main(){
   result=vec4(col*lit*occlusion,1.);
 }`;
 
+// A contiguous, depth-tested waterfall surface. Unlike a painted heightfield,
+ // every vertex belongs to the falling stream. The upstream ballistic envelope
+ // carries water clear of ledges while gravity brings it back to the bed.
+export const fallsVS=precision+projection+cascades+`
+uniform int fallId;
+uniform int fallRows;
+out vec3 waterPosition;
+out vec2 flowUV;
+out float runFraction;
+out float bedRise;
+void main(){
+  const int COLS=24;
+  int cell=gl_VertexID/6,k=gl_VertexID%6;
+  int row=cell/COLS, col=cell%COLS;
+  row+=(k==1||k==2||k==4)?1:0;
+  col+=(k==2||k==4||k==5)?1:0;
+  float t=float(row)/float(fallRows),u=float(col)/float(COLS)*2.-1.;
+  int id=fallId;
+  float run=sizes[id].x;
+  float along=mix(-3.,run+3.,t);
+  float fringe=.87+.13*sin(along*.271+time*.39)+.072*sin(along*1.13-time*.68)+.054*sin(along*2.47+time*.41);
+  float width=fallWidth(along,id)*fringe;
+  float cross=u*width;
+  vec2 p=fallPath(along,cross,id);
+  float d=length(p-camera.xz);
+  float fp=max(.5,d*.010);
+  float h=ridgeHeight(p,fp);
+  // Ballistic gravity envelope: carry momentum over sharp ledges rather
+  // than stick to every surface wrinkle. 7m/s lateral speed gives ~.10*s².
+  float prev=max(-3.,along-4.);
+  vec2 upstream=fallPath(prev,cross,id);
+  float upstreamY=ridgeHeight(upstream,fp);
+  float drop=.095*(along-prev)*(along-prev)+1.2*(along-prev);
+  float detachment=clamp(upstreamY-h-drop,0.,2.25);
+  float bulge=.20+.12*sin(cross*3.1+along*.74-time*5.6)+.07*sin(cross*8.2-along*.45+time*8.2);
+  float start=smoothstep(-3.,1.5,along),end=1.-smoothstep(run-1.,run+3.,along);
+  float rise=(.39+detachment+bulge*(1.-.68*abs(u)))*start*end*(1.-.72*smoothstep(.71,1.,abs(u)));
+  waterPosition=vec3(p.x,h+max(.18,rise),p.y);
+  flowUV=vec2(cross,along);
+  runFraction=t;bedRise=detachment;
+  gl_Position=project(waterPosition);
+}`;
+export const fallsFS=precision+projection+cascades+skySample+`
+in vec3 waterPosition;
+in vec2 flowUV;
+in float runFraction;
+in float bedRise;
+out vec4 result;
+float flowHash(vec2 p){
+  vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));v+=dot(v,v.yzx+33.33);
+  return fract((v.x+v.y)*v.z);
+}
+float flowNoise(vec2 p){
+  vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(flowHash(a),flowHash(a+vec2(1,0)),f.x),
+             mix(flowHash(a+vec2(0,1)),flowHash(a+1.),f.x),f.y);
+}
+void main(){
+  float x=flowUV.x,s=flowUV.y;
+  int id=waterPosition.x<25450.?0:waterPosition.x<26100.?1:waterPosition.x<27400.?2:3;
+  float w=fallWidth(s,id);
+  float t=clamp(s/sizes[id].x,0.,1.);
+  // Accelerating advection, streaks aligned with gravity. Different spatial
+  // and temporal frequencies avoid one repeating texture tile.
+  float flow=s*.21-time*(1.6+1.15*sqrt(t));
+  // A scanned foam texture is stretched by the local velocity gradient,
+  // with independent domain warps; no evenly spaced stripes.
+  vec2 coarse=vec2(x*.23,flow*.26);
+  float f0=flowNoise(coarse*vec2(2.4,1.15)+vec2(.31,-.13));
+  float surge=flowNoise(vec2(x*.31,flow*.43)+vec2(f0*.55,.31));
+  vec2 uv=vec2(x*.54+.34*(f0-.5)+.16*(surge-.5),flow*.36+.12*(surge-.5));
+  vec3 a=texture(mats,vec3(uv,3.)).rgb;
+  vec3 b=texture(mats,vec3(uv*vec2(2.38,1.42)+vec2(.37*(f0-.5)+.027*time,-.29*time),3.)).rgb;
+  float stream=smoothstep(.25,.80,f0*.58+a.g*.52+b.g*.22);
+  float filament=smoothstep(.22,.76,a.g*.52+b.g*.52+f0*.26);
+  float aeration=smoothstep(.18,.68,.36*filament+.38*a.g+.31*b.g+.19*t+.13*bedRise);
+  float edge=abs(x)/max(w,.5)+.25*(.5-b.g)+.045*sin(s*1.19-time*1.5);
+  float cover=(1.-smoothstep(.64,1.00,edge))*smoothstep(0.,.036,runFraction)*(1.-smoothstep(.975,1.,runFraction));
+  if(cover<.03)discard;
+  vec3 n=normalize(cross(dFdx(waterPosition),dFdy(waterPosition)));
+  vec3 view=normalize(camera-waterPosition);
+  if(dot(n,view)<0.)n=-n;
+  vec3 baseN=normalize(vec3(lips[id].z*.85,.65,lips[id].w*.85));
+  if(dot(baseN,view)<0.)baseN=-baseN;
+  n=normalize(mix(n,baseN,.25));
+  vec3 side=normalize(vec3(lips[id].w,0.,-lips[id].z));
+  vec3 tangent=normalize(cross(n,side));
+  n=normalize(n+side*(.29*(a.g-b.g)+.12*(stream-.5))+tangent*(.26*(b.g-a.g)));
+  float F=.0204+.9796*pow(1.-clamp(dot(n,view),0.,1.),5.);
+  vec3 r=reflect(-view,n);
+  vec3 reflection=skyColor(normalize(vec3(r.x,max(.012,r.y),r.z)));
+  float lambert=max(0.,dot(n,sunDir));
+  // Air entrained in the water scatters broadly even in a shaded cliff.
+  // No emissive white layer; night intensity still follows sky and sun.
+  vec3 diffuse=ambient*1.58+solar*(.22+.35*lambert);
+  vec3 white=vec3(.96,.98,1.)*sqrt(diffuse);
+  vec3 waterBase=vec3(.16,.28,.31)*sqrt(ambient+solar*.28);
+  vec3 fluid=sqrt(mix(waterBase*waterBase,reflection*reflection,F*.86));
+  float bright=pow(max(0.,dot(n,normalize(view+sunDir))),mix(28.,100.,1.-filament));
+  fluid+=sqrt(solar)*bright*.45;
+  float foam=clamp(.35+.35*aeration+.18*filament+.26*surge-.36*smoothstep(.67,1.,edge),.20,.98);
+  vec3 col=mix(fluid,white*(.66+.20*filament+.14*surge),foam);
+  result=vec4(aerial(col,waterPosition-camera),cover);
+}`;
+
 // V17: fixed small GPU particle batches (no CPU particle arrays).
 // Slot IDs interleave stream beads, free-flight splashes and impact mist so
 // the same assignments survive adaptive count changes.
@@ -997,6 +1055,7 @@ void main(){
     vec2 downhill=lip.zw,side=fallSide(id);
     vec2 p;float y,life,size,alpha;
     if(kind<9){
+      if(kind>2)return;
       // Accelerating coherent droplets. The real heightfield provides the
       // stream bed; clearance/turbulent expansion rise at steep sections.
       life=fract(time*(.23+.15*b)+a);
@@ -1006,8 +1065,8 @@ void main(){
       float foot=ridgeHeight(p,1.);
       float lift=.23+(.35+1.7*d)*sin(life*3.14159)+.42*abs(sin(along*.62+d*19.));
       y=foot+lift;
-      size=mix(.025,.16,c*c)*(1.+.38*life);
-      alpha=.73*smoothstep(0.,.06,life)*(1.-smoothstep(.91,1.,life));
+      size=mix(.018,.075,c*c)*(1.+.22*life);
+      alpha=.40*smoothstep(0.,.06,life)*(1.-smoothstep(.91,1.,life));
       particleStyle=.34;
     }else if(kind<13){
       // Ballistic droplets: distributed launch ledges along the same

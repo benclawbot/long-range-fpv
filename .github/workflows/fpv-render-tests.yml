@@ -19,6 +19,7 @@ jobs:
         run: |
           node tests/original-controls.mjs
           node tests/throttle-gauge.mjs
+          node tests/acro-throttle.mjs
           node tests/forest-lod.mjs
           node tests/flight.mjs
           node tests/geometry.mjs
@@ -27,7 +28,7 @@ jobs:
           node tests/sky.mjs
       - name: Install native software GLES
         run: sudo apt-get update && sudo apt-get install -y libegl1 libgles2 libgl1-mesa-dri python3-numpy python3-pil
-      - name: Compile all nine real shader pairs
+      - name: Compile all real shader pairs
         run: /usr/bin/python3 tests/check-shaders.py
       - name: Replay desktop and performance render streams
         run: |

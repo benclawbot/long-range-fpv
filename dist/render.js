@@ -1,7 +1,7 @@
 import {bindRelief,stoneMesh,fields} from './geology.js';
 import {makeForestRenderer} from './forest.js';
 import {assets,materials,clamp,mix,ground} from './world.js';
-import * as shaders from './shaders.js?v=17';
+import * as shaders from './shaders.js?v=18';
 
 export function daylight(hour){
   const t=(hour-6)*Math.PI/12;
@@ -126,6 +126,7 @@ export function webRenderer(gl,low){
   const scatter=program(shaders.scatterVS,shaders.scatterFS);
   const post=program(shaders.screenVS,shaders.postFS);
   const spray=program(shaders.sprayVS,shaders.sprayFS);
+  const falls=program(shaders.fallsVS,shaders.fallsFS);
   const stone=stoneMesh(),stoneVao=gl.createVertexArray();
   gl.bindVertexArray(stoneVao);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
@@ -204,7 +205,27 @@ export function webRenderer(gl,low){
         else gl.uniform3fv(l[key],lighting[key]);
       }
       if(l.shadowReady)gl.uniform1f(l.shadowReady,shadows?clamp((320-view.agl)/100,0,1):0);
-      if(obj===spray){
+      if(obj===falls){
+        // Each visible cascade is a single small mesh draw; no new textures.
+        for(let i=0;i<shaders.falls.length;i++){
+          const [x,z,dx,dz,run]=shaders.falls[i];
+          const lateral=Math.hypot(pos[0]-x-dx*run*.5,pos[2]-z-dz*run*.5);
+          if(lateral>2700)continue;
+          const y=ground(x+dx*run*.5,z+dz*run*.5);
+          const delta=[x+dx*run*.5-pos[0],y-pos[1],z+dz*run*.5-pos[2]];
+          const dist=Math.hypot(...delta);
+          if(dist>3000)continue;
+          const forward=delta.reduce((sum,v,j)=>sum+v*f[j],0);
+          const across=delta.reduce((sum,v,j)=>sum+v*r[j],0);
+          const vertical=delta.reduce((sum,v,j)=>sum+v*u[j],0);
+          // Conservative sphere encloses the terrain-following cascade.
+          const radius=run*1.7+30;
+          if(forward< -radius||Math.abs(across)>Math.max(0,forward)*tx+radius*(1+tx)||Math.abs(vertical)>Math.max(0,forward)*ty+radius*(1+ty))continue;
+          const rows=lateral>700?48:low?140:220;
+          gl.uniform1i(l.fallId,i);gl.uniform1i(l.fallRows,rows);
+          gl.drawArrays(gl.TRIANGLES,0,rows*24*6);
+        }
+      }else if(obj===spray){
         gl.uniform1f(l.pixelScale,height/(2*ty));
         // Each fall stays in a fixed 4096-slot ID block. Interleaved
         // emitter types retain the same identity at reduced particle budgets.
@@ -272,6 +293,10 @@ export function webRenderer(gl,low){
     }
     if(pos[0]>12000)draw(sea,pos[0]<25000?distantWater:compact?compactWater:water);
     gl.depthFunc(gl.LEQUAL);draw(sky);gl.depthFunc(gl.LESS);
+    if(pos[0]>22700&&pos[0]<30500&&pos[2]>5300&&pos[2]<13300){
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      draw(falls);gl.disable(gl.BLEND);
+    }
     if((pos[1]<30&&pos[0]>25500)||(pos[0]>23700&&pos[0]<29300&&pos[2]>6200&&pos[2]<12500)){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);draw(spray);gl.depthMask(true);gl.disable(gl.BLEND);

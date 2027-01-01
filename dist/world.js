@@ -2,7 +2,7 @@ import {loadForest} from './forest.js';
 import {waveHeight} from './ocean.js';
 import {loadRocks,rockHeight} from './geology.js';
 import {HOVER} from './rates.js';
-import {acroStep,motorRPM,trimForTilt} from './dynamics.js';
+import {acroStep,motorRPM} from './dynamics.js';
 export const W = 32768, D = 16384;
 export const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 export const mix = (a,b,t) => a + (b-a)*t;
@@ -125,11 +125,10 @@ export class Drone {
     this.pos=[site.x,launchHeight(site),site.z];
     this.vel=[0,0,0];
     this.turn=[0,0,0];
-    this.throttle=.32;
+    this.throttle=mode==='Acro'?0:HOVER;
     this.attitude(site.yaw*rad,mode==='Acro'?site.pitch*rad:0,mode==='Acro'?(site.bank||0)*rad:0);
     if(mode==='Acro'){
       this.vel=this.forward.map(n=>n*site.speed);
-      this.throttle=trimForTilt(this.up[1]);
     }
     this.rpm=motorRPM(this.throttle);this.updateInfo();
   }

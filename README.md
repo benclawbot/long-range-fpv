@@ -22,6 +22,12 @@ These are actual frames from the game's renderer, captured offscreen with the HU
 
 Seven coordinated scenery upgrades: offline hydraulic, thermal and wind erosion; a photographic sky with coherently calibrated daylight and atmospheric depth; strata and slope-aware multiscale materials; ecologically placed, instanced forests with aerial canopy levels; depth-aware coast, water and waterfalls; directional edge antialiasing and restrained speed optics. The original coastline, launch grounds, waterfall routes, flight model, sound and controller settings are preserved. [Matched before/after engine screenshots and regression report](docs/v12/README.md).
 
+## V18 · Continuous waterfall surfaces and manual Acro throttle
+
+Four cascades now use depth-tested moving water rather than a painted terrain ribbon, layered turbulent whitewater and separate wet banks, with fine impact spray. [Matched in-engine before/after](docs/v18/waterfall-v18-before-after.jpg), [render metrics and caveats](docs/v18/WATERFALL-V18.md).
+
+Acro launches at 0% throttle instead of automatic hover trim. Standard spring-centred joypads adjust and hold the selected power; touch and radio input keep their absolute throttle levers. Original Mode 2 yaw/pitch/roll, rates, camera, and simulation dynamics remain unchanged. [Control regression and reference](docs/v18/acro-throttle.md).
+
 ## V17 · Fine waterfall and surf particles
 
 Four waterfalls now have GPU stream droplets, gravity-driven splashes, and soft impact mist; clear wet-water shading reflects the calibrated sky and sun. Coastal breaking swell also emits windblown droplets and shallow-impact mist without changing V16 wave geometry or the original flight controls. [Actual native before/after frames and verification](docs/v17/README.md).
@@ -55,7 +61,7 @@ Acro starts with forward speed. Center the right stick to stop rotating. The dro
 | Level and hover | — | Space |
 | Choose a launch | Launch map or D-pad left and right in the menu | M in flight |
 
-Hold Shift for fine keyboard turns. Touch throttle holds its last position in Acro. A spring-centered gamepad returns to its physical center. Press a gamepad button to connect. A / Cross starts or resumes flight.
+Hold Shift for fine keyboard turns. Touch throttle holds its last position in Acro. Acro starts at zero throttle. On a spring-centered gamepad, push up/down to adjust the held throttle; release to keep the selected power. A non-standard RC radio input retains direct absolute throttle. Press a gamepad button to connect. A / Cross starts or resumes flight.
 
 ## Save a setup
 

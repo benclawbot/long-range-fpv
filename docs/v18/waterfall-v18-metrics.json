@@ -1,0 +1,72 @@
+[
+  {
+    "view": "fall0-flow",
+    "pixelsChangedAbove5": 70551,
+    "meanAbsRGBMax": 10.419511959876543,
+    "previousMedianMs": 123.96,
+    "candidateMedianMs": 122.54,
+    "previousDraws": 16,
+    "candidateDraws": 17,
+    "addedTriangles": 10560
+  },
+  {
+    "view": "fall1-pool",
+    "pixelsChangedAbove5": 288512,
+    "meanAbsRGBMax": 31.010742669753085,
+    "previousMedianMs": 114.2,
+    "candidateMedianMs": 122.65,
+    "previousDraws": 16,
+    "candidateDraws": 17,
+    "addedTriangles": 10560
+  },
+  {
+    "view": "fall2-flow",
+    "pixelsChangedAbove5": 25109,
+    "meanAbsRGBMax": 4.220893132716049,
+    "previousMedianMs": 124.42,
+    "candidateMedianMs": 130.23,
+    "previousDraws": 15,
+    "candidateDraws": 18,
+    "addedTriangles": 15168
+  },
+  {
+    "view": "fall2-aerial",
+    "pixelsChangedAbove5": 12293,
+    "meanAbsRGBMax": 1.4016454475308642,
+    "previousMedianMs": 115.92,
+    "candidateMedianMs": 132.83,
+    "previousDraws": 16,
+    "candidateDraws": 19,
+    "addedTriangles": 15168
+  },
+  {
+    "view": "fall3-pool",
+    "pixelsChangedAbove5": 229238,
+    "meanAbsRGBMax": 19.02244212962963,
+    "previousMedianMs": 131.01,
+    "candidateMedianMs": 152.11,
+    "previousDraws": 15,
+    "candidateDraws": 16,
+    "addedTriangles": 10560
+  },
+  {
+    "view": "shore-low",
+    "pixelsChangedAbove5": 166,
+    "meanAbsRGBMax": 0.007386188271604938,
+    "previousMedianMs": 130.79,
+    "candidateMedianMs": 103.49,
+    "previousDraws": 14,
+    "candidateDraws": 16,
+    "addedTriangles": 12864
+  },
+  {
+    "view": "shore-aerial",
+    "pixelsChangedAbove5": 0,
+    "meanAbsRGBMax": 0.0,
+    "previousMedianMs": 117.51,
+    "candidateMedianMs": 117.14,
+    "previousDraws": 12,
+    "candidateDraws": 13,
+    "addedTriangles": 10560
+  }
+]

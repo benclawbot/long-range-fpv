@@ -6,7 +6,7 @@ import {tuner,profileName} from './tuner.js';
 import {controller} from './controller.js?v=15';
 import {audioEngine} from './audio.js';
 import {sites,Drone,clamp,loadWorld,launchHeight,customSite} from './world.js';
-import {webRenderer} from './render.js?v=17';
+import {webRenderer} from './render.js?v=18';
 import {mapView} from './map.js';
 const $=id=>document.getElementById(id);
 const icons={
@@ -275,9 +275,11 @@ sticks.forEach((v,i)=>{
   pad.onpointermove=move;
   pad.onlostpointercapture=e=>{if(e.pointerId===v.pointer){v.x=v.y=0;v.pointer=null;updateSticks()}};
 });
-let padInput=null,padThrottle=true;
+let padInput=null,padThrottle=true,padSpring=false;
+// Standard gamepads spring to center; a radio transmitter normally has a physical throttle lever.
 function padChanged(pad,previous){
   padThrottle=true;
+  padSpring=pad?.mapping==='standard';
   const message=pad?'Connected · '+pad.id:'Press a joypad button to connect';
   for(const status of document.querySelectorAll('.padStatus')){
     status.textContent=message;status.classList.toggle('connected',!!pad);
@@ -323,11 +325,16 @@ function controls(){
     return !acro&&Math.abs(x)<.065?0:x;
   };
   const y=stick(0,'lift','y'),delta=key('KeyW')-key('KeyS');
-  if(delta||sticks[0].pointer!=null)padThrottle=false;
+  const touching=sticks[0].pointer!=null;
+  if(delta||touching)padThrottle=false;
   else if(pad&&Math.abs(pad.lift)>.09)padThrottle=true;
-  const lever=sticks[0].pointer!=null||pad&&padThrottle;
+  const spring=acro&&padSpring;
+  const lever=touching||pad&&padThrottle&&!spring&&!delta;
+  // In Acro a spring-centered stick adjusts the held throttle, not a hover setpoint.
+  // Use a dead zone to prevent neutral-axis drift. Physical radio and touch remain absolute.
+  const lift=touching?y:delta?delta:spring?(Math.abs(y)>.09?Math.sign(y)*(Math.abs(y)-.09)/.91:0):pad&&padThrottle?y:0;
   return {yaw:clamp(stick(0,'yaw','x')+fine*(key('KeyD')-key('KeyA')),-1,1),
-    lift:clamp(y+delta,-1,1),
+    lift:clamp(acro?lift:y+delta,-1,1),
     absolute:lever?(y+1)*.5:undefined,
     pitch:clamp(stick(1,'pitch','y')+fine*(key('ArrowUp')-key('ArrowDown')),-1,1),
     bank:clamp(stick(1,'roll','x')+fine*(key('ArrowRight')-key('ArrowLeft')),-1,1)};
