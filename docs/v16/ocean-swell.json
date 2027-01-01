@@ -1,0 +1,13 @@
+{
+  "checks": 355266,
+  "nearShoreP95Meters": 4.178523696738926,
+  "nearShoreMaxMeters": 8.268774975767569,
+  "deepP95Meters": null,
+  "runupP10Meters": 0.02,
+  "runupP90Meters": 0.4400000000000001,
+  "runupMaxMeters": 0.5400000000000001,
+  "maxFrameHeightChangeMeters": 0.13488579592038213,
+  "previousNearP95Meters": 2.4666199816187975,
+  "previousNearMaxMeters": 4.576038009121676,
+  "previousRunupP90Meters": 0.14
+}

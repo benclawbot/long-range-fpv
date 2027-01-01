@@ -1,0 +1,32 @@
+{
+  "summit": {
+    "mean_absolute_RGB_level_change": 7.218738425925926,
+    "fraction_pixels_changed_over_5": 0.4371489197530864,
+    "before_median_ms": 144.005,
+    "after2_median_ms": 99.806
+  },
+  "ridge": {
+    "mean_absolute_RGB_level_change": 4.002061471193415,
+    "fraction_pixels_changed_over_5": 0.33996720679012343,
+    "before_median_ms": 92.786,
+    "after2_median_ms": 93.93
+  },
+  "cliff": {
+    "mean_absolute_RGB_level_change": 3.5172202932098764,
+    "fraction_pixels_changed_over_5": 0.30713734567901235,
+    "before_median_ms": 102.302,
+    "after2_median_ms": 101.998
+  },
+  "forest-low": {
+    "mean_absolute_RGB_level_change": 2.4743569958847735,
+    "fraction_pixels_changed_over_5": 0.25155671296296295,
+    "before_median_ms": 113.179,
+    "after2_median_ms": 108.178
+  },
+  "bay": {
+    "mean_absolute_RGB_level_change": 1.360724022633745,
+    "fraction_pixels_changed_over_5": 0.12075424382716049,
+    "before_median_ms": 95.599,
+    "after2_median_ms": 90.607
+  }
+}

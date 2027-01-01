@@ -222,7 +222,21 @@ const cascades=`
 const vec4 lips[4]=vec4[4](${falls.map(row=>vec(row.slice(0,4)))});
 const vec2 sizes[4]=vec2[4](${falls.map(row=>vec(row.slice(4)))});
 `;
-export const landFS=precision+projection+groundShading+cascades+`
+const wave=`
+float breakerPhase(vec2 p){
+  float z=p.y-7550.;
+  float bend=.00038*min(1e6,z*z);
+  return (p.x-27900.-bend)*.147+time*1.21+.79*sin(z*.039+time*.27)+.65*sin(z*.016-time*.24)+.38*sin(z*.112+p.x*.014-time*.41);
+}
+float groupHeight(vec2 p){
+  return .86+.29*sin((p.y-7550.)*.019+p.x*.009+time*.25)+.17*sin((p.y-7550.)*.067-p.x*.004-time*.28);
+}
+float swashTongues(vec2 p){
+  float z=p.y-7550.;
+  return .85+.22*sin(z*.43+1.6*sin(z*.067)+time*.30)+.14*sin(z*.91-p.x*.17+time*.47);
+}
+`;
+export const landFS=precision+projection+groundShading+cascades+wave+`
 in vec3 position;
 in vec3 normal;
 in vec2 localLight;
@@ -284,6 +298,18 @@ vec3 triMat(vec3 pos,float freq,float layer,vec3 w,vec3 posDx,vec3 posDy){
   if(w.z>.018){v+=w.z*textureGrad(mats,vec3(z,layer),fx,fy).rgb;total+=w.z;}
   return v/max(.01,total);
 }
+// V16: fixed-coordinate scan mixture. Each facies normally samples one
+// texture; two scans are read only in their narrow organic transition.
+vec3 terrainTriPair(vec3 pos,float freq,vec4 a,vec4 b,float t,vec3 w,vec3 dx,vec3 dy){
+  if(t<=.025)return triMat(pos,freq,a.w,w,dx,dy)/a.rgb;
+  if(t>=.975)return triMat(pos,freq,b.w,w,dx,dy)/b.rgb;
+  return mix(triMat(pos,freq,a.w,w,dx,dy)/a.rgb,triMat(pos,freq,b.w,w,dx,dy)/b.rgb,t);
+}
+vec3 terrainPlanarPair(vec2 uv,vec4 a,vec4 b,float t,vec2 dx,vec2 dy){
+  if(t<=.025)return textureGrad(mats,vec3(uv,a.w),dx,dy).rgb/a.rgb;
+  if(t>=.975)return textureGrad(mats,vec3(uv,b.w),dx,dy).rgb/b.rgb;
+  return mix(textureGrad(mats,vec3(uv,a.w),dx,dy).rgb/a.rgb,textureGrad(mats,vec3(uv,b.w),dx,dy).rgb/b.rgb,t);
+}
 void main(){
   vec3 delta=position-camera;
   float d=length(delta);
@@ -305,6 +331,9 @@ void main(){
   vec3 color=base;
   float green=greenMask,ice=snowMask;
   float highFreq=.44;
+  // Persist the same lithological/vegetation choices through the macro and
+  // near layers. No screen coordinates, random frame seed or hard LOD switch.
+  float strataMix=0.,darkMix=0.,dryGrassMix=0.,leafMix=0.,forestMix=0.,snowMix=0.,beachMix=0.;
   // Large-scale lithological units remain fixed in world space. Their folded
   // bedding is exposed by cliff normals rather than drawn across the grass.
   // Two CC0 aerial scans drive contiguous mineral/soil domains at different
@@ -315,6 +344,18 @@ void main(){
     float meadowPatch=sampleMat(turn*.0037+vec2(.71,.28),9.).g;
     float shelf=smoothstep(.55,.92,n.y)*smoothstep(32.,185.,position.y);
     float facies=smoothstep(.25,.55,district);
+    float broad=sin(anchor.x*.0071+anchor.z*.0049+1.9*sin(anchor.z*.0037));
+    float cross=cos(anchor.x*.0137-anchor.z*.0091+2.2*sin(anchor.x*.0026));
+    float terrainPatch=.56*regolith+.44*district+.12*broad+.085*cross;
+    float lush=.70*meadowPatch+.30*district-.10*broad;
+    strataMix=smoothstep(.30,.37,terrainPatch);
+    darkMix=smoothstep(.36,.43,.60*district+.40*regolith+.09*cross);
+    dryGrassMix=smoothstep(.32,.38,terrainPatch+.12*smoothstep(850.,1450.,position.y));
+    leafMix=smoothstep(.29,.35,lush-.15*smoothstep(1100.,1650.,position.y));
+    forestMix=smoothstep(.14,.53,woodland)*(1.-smoothstep(950.,1700.,position.y));
+    snowMix=smoothstep(.32,.39,.57*meadowPatch+.43*regolith+.10*broad+.065*cross);
+    beachMix=smoothstep(.18,2.45,position.y+.35*broad+.18*cross);
+
     float scree=smoothstep(.10,.35,regolith)*(1.-smoothstep(.48,.83,n.y));
     float foldedY=anchor.y+dot(anchor.xz,vec2(.225,-.135))
                +36.*sin(anchor.x*.0016+anchor.z*.0021)+14.*sin(anchor.z*.0061);
@@ -339,30 +380,42 @@ void main(){
     vec3 dryStone=mix(vec3(.375,.356,.335),base*.87,.42);
     if(rockAmount>.024){
       vec3 stone=vec3(1.);
-      if(cliff<.975)stone=sampleMat(anchor.xz*.0058+vec2(.41,.17),8.)/vec3(.431,.364,.205);
+      if(cliff<.975)stone=terrainPlanarPair(anchor.xz*.0082+vec2(.41,.17),vec4(vec3(.431,.364,.205),8.),vec4(vec3(0.22868,0.20275,0.17277),19.),darkMix,anchorDx.xz*.0082,anchorDy.xz*.0082);
       if(cliff>.025){
-        vec3 wallRock=triMat(anchor,.0091,4.,triWeight,anchorDx,anchorDy)/vec3(.419,.397,.346);
+        vec3 wallRock=terrainTriPair(anchor,.0115,vec4(vec3(.419,.397,.346),4.),vec4(vec3(0.33161,0.27940,0.22140),20.),strataMix,triWeight,anchorDx,anchorDy);
         stone=mix(stone,wallRock,cliff);
       }
-      dryStone*=clamp(stone,.51,1.62)*mineralTint*(1.-.16*scree);
+      dryStone*=clamp(stone,.43,1.72)*mineralTint*(1.-.16*scree);
+      dryStone*=mix(vec3(1.),vec3(.70,.78,.86),darkMix*(1.-cliff*.42)*.48);
       dryStone=mix(dryStone,dryStone*vec3(1.18,1.09,.92),scree*.31);
     }
     vec3 turfTone=mix(vec3(.24,.31,.13),vec3(.44,.42,.21),smoothstep(.12,.46,regolith));
     if(grassCover*(1.-ice)>.024){
-      vec3 turf=triMat(anchor,.016,5.,triWeight,anchorDx,anchorDy);
-      turfTone*=clamp(turf/vec3(.389,.390,.220),.54,1.43);
+      vec3 turf=vec3(0.);
+      if(dryGrassMix<.975)turf+=(1.-dryGrassMix)*terrainTriPair(anchor,.020,vec4(vec3(.389,.390,.220),5.),vec4(vec3(0.59219,0.51506,0.34953),23.),leafMix,triWeight,anchorDx,anchorDy);
+      if(dryGrassMix>.025)turf+=dryGrassMix*terrainTriPair(anchor,.020,vec4(vec3(0.31135,0.24077,0.08314),22.),vec4(vec3(0.31329,0.30751,0.11009),21.),strataMix,triWeight,anchorDx,anchorDy);
+      turfTone*=clamp(turf,.47,1.57);
+      turfTone*=mix(vec3(.91,1.03,.96),vec3(1.12,.91,.77),dryGrassMix*.58);
       turfTone=mix(turfTone,vec3(.47,.435,.29),smoothstep(.44,.64,district)*shelf*.52);
-      float forestSoil=woodland*(1.-smoothstep(350.,1050.,d))*shelf;
-      turfTone=mix(turfTone,vec3(.26,.24,.145)*clamp(turf/vec3(.389,.390,.220),.62,1.4),forestSoil*.56);
+      float forestSoil=forestMix*(1.-smoothstep(450.,1450.,d))*smoothstep(.46,.85,n.y);
+      if(forestSoil>.025){
+        vec3 soil=triMat(anchor,.032,24.,triWeight,anchorDx,anchorDy)/vec3(0.41678,0.35214,0.26538);
+        turfTone=mix(turfTone,vec3(.29,.265,.190)*clamp(soil,.44,1.65),forestSoil*.63);
+      }
     }
     vec3 frost=vec3(.86,.88,.91);
     if(ice>.024){
-      vec3 drift=triMat(anchor,.0107,10.,triWeight,anchorDx,anchorDy);
-      frost*=clamp(drift/vec3(.528,.528,.578),.69,1.22);
+      vec3 drift=terrainTriPair(anchor,.014,vec4(vec3(.528,.528,.578),10.),vec4(vec3(0.59926,0.59487,0.57745),25.),snowMix,triWeight,anchorDx,anchorDy);
+      frost*=clamp(drift,.57,1.31);
+      frost*=mix(vec3(1.),vec3(.93,.965,1.02),snowMix*.36);
       frost=mix(frost,vec3(.67,.73,.79),snowMask*(1.-snowHold)*.27);
     }
     vec3 mixed=mix(mix(dryStone,turfTone,grassCover),frost,ice);
-    if(shore>.024){vec3 tidal=sampleMat(anchor.xz*.033,11.);mixed=mix(mixed,vec3(.72,.63,.51)*clamp(tidal/vec3(.294,.269,.176),.72,1.30),shore);}
+    if(shore>.024){
+      vec3 tidal=terrainPlanarPair(anchor.xz*.038,vec4(vec3(0.36062,0.33293,0.27047),26.),vec4(vec3(0.36947,0.32868,0.24980),27.),beachMix,anchorDx.xz*.038,anchorDy.xz*.038);
+      vec3 beachTone=mix(vec3(.51,.45,.38),vec3(.72,.63,.51),beachMix);
+      mixed=mix(mixed,beachTone*clamp(tidal,.55,1.49),shore);
+    }
     float materialBlend=.82*(1.-smoothstep(6500.,11000.,d));
     color=mix(base,mixed,materialBlend);
   }
@@ -453,10 +506,26 @@ void main(){
     color=mix(color,canopyColor,clamp(distantForest*.82,0.,.72));
   }
   float wetness=1.-smoothstep(.2,2.8,position.y);
-  if(position.y<8.){
-    float swash=.36+.26*sin(time*1.07+p.y*.058+.09*p.x)+.11*sin(p.y*.164-time*.76);
-    float wet=1.-smoothstep(swash,swash+1.35,position.y);
-    color=mix(color,color*vec3(.57,.63,.68)+vec3(.057,.064,.073),wet);
+  if(position.y<8.&&shore>.01){
+    // The exposed beach retains a wet footprint of the previous swash.
+    // Near the actual waterline, disconnected foam tongues strand on sand
+    // and dissolve as the next wave arrives. The edge is world-anchored.
+    float phase=breakerPhase(p),group=groupHeight(p);
+    float retreat=sin(phase-.83)+.23*sin(phase*2.-.2);
+    float reach=.15+1.25*smoothstep(-.56,.96,retreat)*(.48+.52*group)*swashTongues(p);
+    wetness=(1.-smoothstep(reach*.54,reach+1.6,position.y))*shore;
+    color=mix(color,color*vec3(.54,.60,.65)+vec3(.036,.043,.050),wetness);
+    if(position.y>=0.&&position.y<1.5&&d<850.){
+      vec2 warp=vec2(.34*sin(p.y*.072+time*.34),.52*sin(p.y*.043-time*.27));
+      float strands=sampleMat(p*.072+warp+vec2(.020,-.009)*time,3.).r;
+      float cells=sampleMat(p*.28+warp*.7+vec2(.012,.018)*time,3.).r;
+      float irregular=clamp(reach+.48*(strands-.36)+.27*(cells-.38),.04,1.32);
+      float strandMask=(1.-smoothstep(irregular*.57,irregular,position.y))*smoothstep(.06,.42,shore)*smoothstep(.55,.85,n.y);
+      float residue=strandMask*smoothstep(.34,.70,strands*.70+cells*.52);
+      residue*=.46+.53*smoothstep(-.56,.83,retreat);
+      residue*=1.-smoothstep(400.,850.,d);
+      color=mix(color,vec3(.87,.91,.92),residue);
+    }
   }
   vec3 surface=lightmap(p,n,localLight*vec2(1.,contact(position)));
   color=max(color,.025)*surface;
@@ -496,16 +565,6 @@ vec3 skyColor(vec3 ray){
   return sqrt(mix(fogColor*fogColor,col*col,horizon));
 }
 `;
-const wave=`
-float breakerPhase(vec2 p){
-  float z=p.y-7550.;
-  float bend=.00038*min(1e6,z*z);
-  return (p.x-27900.-bend)*.175+time*1.31+.52*sin(z*.042+time*.43)+.7*sin(z*.018-time*.31);
-}
-float groupHeight(vec2 p){
-  return .78+.22*sin((p.y-7550.)*.022+p.x*.012+time*.39);
-}
-`;
 const oceanSurface=wave+`
 void addWave(inout vec3 s,vec4 component,float distanceToEye,vec2 p){
   vec2 k=component.yz;
@@ -514,8 +573,8 @@ void addWave(inout vec3 s,vec4 component,float distanceToEye,vec2 p){
   float sn=sin(a),cs=cos(a);
   s+=amplitude*vec3(sn-.09*(1.-2.*sn*sn),k*cs*(1.+.36*sn));
 }
-vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop){
-  vec3 waves=vec3(0.);waveTop=0.;
+vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop,out vec3 shoreDynamics){
+  vec3 waves=vec3(0.);waveTop=0.;shoreDynamics=vec3(0.,1.,.85);
   if(dist<900.&&depth>${shore.wetEdge}){
     // Advect the spectrum and transform its slope by the warp Jacobian.
     float a1=p.y*.024+p.x*.006+time*.21;
@@ -525,15 +584,32 @@ vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop){
     ${spectrum.map(v=>'addWave(waves,vec4('+v.join(',')+'),dist,wp);').join('\n    ')}
     vec2 flow=7.8*cos(a1)*vec2(.006,.024)+3.7*cos(a2)*vec2(-.009,.053);
     waves.yz+=waves.y*flow-waves.z*5.3*sin(a3)*vec2(.021,.013);
-    float shoal=1.-smoothstep(5.,28.,depth);
-    float phase=breakerPhase(p);
-    float a=sin(phase)+.24*sin(phase*2.-.84);
-    float grad=cos(phase)+.48*cos(phase*2.-.84);
-    float z=p.y-7550.;
-    float strength=1.56*groupHeight(p)*shoal*(1.-smoothstep(165.,390.,dist));
-    vec2 direction=vec2(.175,abs(z)<1000.?-.000133*z:0.);
-    vec3 sea=waves*(1.-.51*shoal)+strength*vec3(a,direction*grad);
-    sea*=${waveScale}*smoothstep(${shore.wetEdge},2.3,depth);
+    float shoal=1.-smoothstep(5.,32.,depth);
+    float a=0.,group=1.;
+    vec3 sea=waves*(1.-.49*shoal);
+    // Carry the long-wave phase and packet to the fragment shader.
+    // The finest ocean mesh is 0.375m: wavelengths are tens of metres,
+    // so interpolation preserves the actual wave while removing per-pixel
+    // trigonometric evaluation of several world-scale modulation fields.
+    if(shoal>0.&&dist<900.){
+      shoreDynamics.x=breakerPhase(p);shoreDynamics.y=groupHeight(p);
+      if(depth<5.)shoreDynamics.z=swashTongues(p);
+    }
+    // The shallow breaker envelope is identically zero in deep water and
+    // beyond its detail radius; do not compute costly slope terms there.
+    if(shoal>0.&&dist<390.){
+      float phase=shoreDynamics.x;
+      a=sin(phase)+.30*sin(phase*2.-.84);
+      float grad=cos(phase)+.60*cos(phase*2.-.84);
+      float z=p.y-7550.;
+      group=shoreDynamics.y;
+      float envelope=2.04*shoal*(1.-smoothstep(165.,390.,dist));
+      float wobble=.38*cos(z*.112+p.x*.014-time*.41);
+      vec2 direction=vec2(.147+.014*wobble,(abs(z)<1000.?-.00011172*z:0.)+.79*.039*cos(z*.039+time*.27)+.65*.016*cos(z*.016-time*.24)+.112*wobble);
+      vec2 groupSlope=.29*cos(z*.019+p.x*.009+time*.25)*vec2(.009,.019)+.17*cos(z*.067-p.x*.004-time*.28)*vec2(-.004,.067);
+      sea+=envelope*vec3(group*a,group*direction*grad+a*groupSlope);
+    }
+    sea*=${waveScale}*smoothstep(0.,3.2,depth);
     // Match shoreHeight() for the mesh, spray and aircraft. The derivative
     // of the soft trough limit keeps reflections from creasing at its onset.
     // The far ocean rings are coarser than the sand mesh. Reserve a
@@ -546,9 +622,9 @@ vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop){
       sea.x=-knee-excess*factor;
       sea.yz*=factor*factor;
     }
-    if(depth<${shore.washDepth}){
+    if(depth<${shore.washDepth}&&dist<390.){
       float wet=smoothstep(${shore.wetEdge},0.,depth)*(1.-smoothstep(0.,${shore.washDepth},depth));
-      sea.x+=wet*(${shore.film}+${shore.runup}*smoothstep(-1.,1.,a))*(1.-smoothstep(165.,390.,dist));
+      sea.x+=wet*(${shore.film}+${shore.runup}*smoothstep(-.30,.95,a)*(.45+.55*group)*shoreDynamics.z)*(1.-smoothstep(165.,390.,dist));
     }
     waveTop=waves.x;return sea;
   }
@@ -559,11 +635,12 @@ out vec3 position;
 out float depth;
 out vec2 waveSlope;
 out float waveTop;
+out vec3 shoreDynamics;
 void main(){
   vec2 p=gridPoint(camera.xz);
   float dist=distance(p,camera.xz);
   depth=dist<920.?-heightAt(p):70.;
-  vec3 sea=surfaceAt(p,dist,depth,waveTop);
+  vec3 sea=surfaceAt(p,dist,depth,waveTop,shoreDynamics);
   waveSlope=-sea.yz;
   position=vec3(p.x,sea.x,p.y);
   gl_Position=project(position);
@@ -573,6 +650,7 @@ in vec3 position;
 in float depth;
 in vec2 waveSlope;
 in float waveTop;
+in vec3 shoreDynamics;
 out vec4 result;
 void main(){
   vec2 p=position.xz;
@@ -580,9 +658,14 @@ void main(){
   vec3 view=normalize(-delta);
   float dist=length(delta);
   float closeup=1.-smoothstep(160.,1080.,dist);
-  float phase=breakerPhase(p);
   float floorDepth=mix(depth,-heightAt(p),smoothstep(55.,280.,dist));
-  float crest=(sin(phase)+.24*sin(phase*2.-.84))*groupHeight(p);
+  float phase=0.,packet=1.,crest=0.;
+  // Crest-dependent fragment shading is fully faded by 28m depth.
+  // Open-ocean highlights still use the resolved mesh and whitecaps.
+  if(floorDepth<32.){
+    phase=shoreDynamics.x;packet=shoreDynamics.y;
+    crest=(sin(phase)+.30*sin(phase*2.-.84))*packet;
+  }
   // Coherent long wind fronts with two independently advected local
   // capillary scales. Mips quiet both scales beyond their pixel footprints.
   vec3 pattern=texture(mats,vec3(p*.039+vec2(.043,.003)*time,3.)).rgb;
@@ -606,7 +689,7 @@ void main(){
   // peaks, especially at a dense breaking crest.
   fresnel*=.93+.07*smoothstep(.06,.7,facing);
   float shallows=1.-smoothstep(2.,28.,floorDepth);
-  float nearshore=1.-smoothstep(4.,17.,floorDepth);
+  float nearshore=1.-smoothstep(5.,23.,floorDepth);
   float visibility=1.-smoothstep(.9,3.2,fwidth(phase));
   float column=max(0.,floorDepth+position.y);
   vec3 deep=vec3(.050,.192,.255);
@@ -653,26 +736,37 @@ void main(){
   // Foam follows the advancing high-curvature crest only. The retreating
   // lace pattern and patchy deep-water whitecaps are a separate thin layer,
   // leaving clean water between crests rather than a continuous milky sheet.
-  float wash=1.-smoothstep(.18,1.68,floorDepth);
   float head=position.y/${waveScale}-.5*waveTop;
-  float lace=smoothstep(.23,.67,swellA*.76+swellB*.39);
-  float crestBand=smoothstep(.58,1.15,crest+.30*(patches-.25)+.19*(swellA-.30))*visibility;
-  float curl=smoothstep(.57,1.23,head+.19*(swellA-.3))*nearshore*closeup;
-  float openCrest=.07+.93*smoothstep(.18,.55,whitecaps+.36*patches+.15*swellA);
-  float aeration=crestBand*nearshore*(.32+.48*lace)*openCrest;
-  float breakup=smoothstep(.31,.79,swellA+.20*swellB);
-  float foam=(aeration+curl*.44*openCrest)*(.56+.44*breakup);
-  float tail=smoothstep(.19,.83,swellA*.78+swellB*.42+.04*whitecaps);
-  foam+=nearshore*visibility*smoothstep(.08,.71,crest)*tail*.23*openCrest;
-  foam+=wash*(.18+.66*breakup);
-  float fringe=(1.-smoothstep(.05,.36,column))*closeup;
-  foam+=fringe*(.19+.54*lace);
-  float openSea=smoothstep(.41,.80,whitecaps)*smoothstep(.34,.72,patches);
-  foam+=.25*openSea*lace;
-  foam+=smoothstep(1.25,2.2,waveTop+.55*(swellA-.32))*smoothstep(.41,.78,patches)*lace*.52;
+  // Thick turbulent caps tear into elongated foam tongues. Two existing
+  // advected texture scales break the edges; no additional texture sampler.
+  float lace=smoothstep(.19,.65,swellA*.70+swellB*.49);
+  float breakup=smoothstep(.27,.72,swellA+.28*swellB);
+  float openCrest=.25+.75*smoothstep(.13,.48,whitecaps+.48*patches+.20*swellA);
+  float crestBand=smoothstep(.35,.93,crest+.36*(patches-.25)+.26*(swellA-.30))*visibility;
+  float curl=smoothstep(.75,1.75,head+.25*(swellA-.3))*nearshore*closeup;
+  float aeration=crestBand*nearshore*(.60+.51*lace)*openCrest;
+  float foam=(aeration+curl*.65*openCrest)*(.61+.39*breakup);
+  // Retreating, expanding foam behind the crest has a different, slower
+  // phase from the new crest, so two successive waves do not end identically.
+  float trail=sin(phase-.83)+.23*sin(phase*2.-.2);
+  float tail=smoothstep(.15,.76,swellA*.67+swellB*.51+.09*whitecaps);
+  foam+=nearshore*visibility*smoothstep(-.08,.64,trail)*tail*.40*openCrest;
+  // Irregular swash follows actual water depth and the receding packet.
+  // Narrow foam fingers reach land at different depths and distances.
+  if(floorDepth<5.){
+    float washDepth=2.15+.95*(patches-.42)+.55*(packet-.6)+.72*(shoreDynamics.z-.7);
+    float wash=1.-smoothstep(.08,washDepth,floorDepth);
+    float swash=wash*(.26+.50*smoothstep(-.62,.75,trail))*tail;
+    foam+=swash*(.45+.66*breakup);
+    float fringe=(1.-smoothstep(.025,.27+.24*lace,column))*closeup;
+    foam+=fringe*(.32+.72*lace)*(.44+.56*smoothstep(-.55,.75,crest));
+  }
+  float openSea=smoothstep(.35,.76,whitecaps)*smoothstep(.29,.71,patches);
+  foam+=.33*openSea*lace;
+  foam+=smoothstep(1.05,2.12,waveTop+.55*(swellA-.32))*smoothstep(.34,.75,patches)*lace*.67;
   float aerialBand=smoothstep(420.,1300.,dist)*(1.-smoothstep(5200.,11000.,dist));
-  foam+=aerialBand*(.22*openSea+.12*(1.-smoothstep(2.,13.,floorDepth))*smoothstep(.31,.78,swellA));
-  vec3 bubbles=vec3(.89,.94,.95)*(.62+.31*breakup+.13*swellB);
+  foam+=aerialBand*(.27*openSea+.18*(1.-smoothstep(2.,17.,floorDepth))*smoothstep(.27,.75,swellA));
+  vec3 bubbles=vec3(.94,.97,.97)*(.77+.22*breakup+.09*swellB);
   vec3 bubbleRadiance=bubbles*bubbles*illumination;
   // Preserve glossy highlights in foam but don't blow out the entire wave.
   col=mix(col,bubbleRadiance,clamp(foam,0.,.93));
@@ -872,15 +966,15 @@ void main(){
   float depth=-heightAt(p);
   opacity=0.;gl_PointSize=1.;gl_Position=vec4(2.,2.,2.,1.);
   if(d>36.||depth<.7||depth>24.)return;
-  float top;
-  vec3 surface=surfaceAt(p,d,depth,top);
-  float force=smoothstep(.31,.92,sin(breakerPhase(p)))*smoothstep(.52,1.85,surface.x);
-  float t=age*.52;
-  vec2 drift=vec2(-1.9-seed.y*2.,seed.x*2.-.55)*t;
-  float y=surface.x+.06+t*(1.82+seed.x*1.57)-4.905*t*t;
+  float top;vec3 foamState;
+  vec3 surface=surfaceAt(p,d,depth,top,foamState);
+  float force=smoothstep(.19,.83,sin(foamState.x))*smoothstep(.65,2.25,surface.x)*(.45+.55*foamState.y);
+  float t=age*.62;
+  vec2 drift=vec2(-2.2-seed.y*2.7,seed.x*2.7-.85)*t;
+  float y=surface.x+.06+t*(2.25+seed.x*2.2)-4.905*t*t;
   gl_Position=project(vec3(p.x+drift.x,y,p.y+drift.y));
   gl_PointSize=clamp(mix(.014,.115,seed.y*seed.y)*pixelScale/max(.6,gl_Position.w),1.,10.);
-  opacity=.52*force*(1.-smoothstep(24.,36.,d))*smoothstep(0.,.09,age)*(1.-smoothstep(.28,1.,age));
+  opacity=.63*force*(1.-smoothstep(24.,36.,d))*smoothstep(0.,.09,age)*(1.-smoothstep(.28,1.,age));
   opacity*=1.-smoothstep(13.,30.,camera.y);
 }`;
 export const sprayFS=precision+`

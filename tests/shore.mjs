@@ -21,7 +21,7 @@ for(const depth of [.001,.1,.6,1,2,3,5,8,10,32,100]){
     for(const h of [knee,0,.1,1,2,3,5])assert.equal(f(h),h);
   }
 }
-assert.equal(waveHeight(27900,7550,1,-.5),0);
+assert.equal(waveHeight(27900,7550,1,-1.1),0);
 for(const shader of [seaVS,sprayVS]){
   assert.ok(shader.includes('float knee='+shore.knee+'*waterDepth;'));
   assert.ok(shader.includes('sea.x=-knee-excess*factor;'));

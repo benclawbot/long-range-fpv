@@ -29,6 +29,7 @@ export function software(canvas){
   const world=pixels(assets.worldColor),coast=pixels(assets.coastColor),horizon=pixels(assets.horizonColor);
   const sky=pixels(assets.sky),sw=assets.sky.width,sh=assets.sky.height;
   const [rock,sod,snow,foam,cliffs,meadow,ice,sand,crags,pasture,drifts,tidal,faces,scree]=materials.slice(0,14).map(name=>pixels(assets[name]));
+  const [basalt,shale,rockyGrass,dryGrass,leaves,woodSoil,powder,wetSand,drySand]=materials.slice(19,28).map(name=>pixels(assets[name]));
   const n=22,side=2*n+1;
   const px=new Float32Array(side**2+2),py=px.slice(),iz=px.slice(),shade=px.slice(),viewZ=px.slice();
   let w=0,h=0,depth,light,frame,blur;
@@ -181,7 +182,8 @@ export function software(canvas){
         const near=clamp((28040-x+.00038*Math.min(1e6,(z-7550)**2))*.01,0,1);
         const fleck=tile(foam,x*26+time*48,z*26)*.00392;
         const wave=light[k];
-        const froth=clamp((wave-.6+fleck*.57)*1.46,0,.98)*near;
+        const strands=tile(foam,x*9-time*29,z*14+time*7)*.00392;
+        const froth=clamp((wave-.38+fleck*.73+strands*.27)*1.68,0,.98)*near;
         red=8+fleck*25+froth*204;
         green=62+near*45+wave*22+fleck*27+froth*113;
         blue=90+near*37+wave*18+fleck*22+froth*102;
@@ -207,8 +209,11 @@ export function software(canvas){
           const mid=tile(white?ice:grassy?meadow:cliffs,x*6-y*4,z*6);
           const factor=1+((mid-(white?189:104))*.004)*(1-d/3300)+((detail-(beach?155:white?214:102))*.004)*clamp((255-d)/157,0,1);
           const patch=tile(crags,x*.51,z*.51);
-          const fine=beach?tidal:white?drifts:grassy?pasture:patch>91?faces:scree;
-          const avg=beach?69:white?135:grassy?97:patch>91?105:64;
+          // Same scan palette on non-WebGL devices. Existing macro sample
+          // chooses an organically varying, world-locked material.
+          const variant=tile(crags,x*.31+123,z*.27+57)>98;
+          const fine=beach?(y<1.2?wetSand:drySand):white?(variant?powder:drifts):grassy?(variant?(patch>108?dryGrass:rockyGrass):leaves):(variant?shale:basalt);
+          const avg=beach?(y<1.2?85:84):white?(variant?152:135):grassy?(variant?(patch>108?61:78):131):(variant?71:52);
           const blend=factor*(1+clamp((tile(fine,(x-y*.18)*2,z*2)-avg)*.003,-.24,.24)*(1-d/2400));
           const tint=white||grassy||beach?0:clamp((patch-99)*.0018,-.12,.12);
           red*=blend*(1+tint);green*=blend;blue*=blend*(1-tint);

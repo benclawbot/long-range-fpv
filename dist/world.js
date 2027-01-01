@@ -15,7 +15,8 @@ export const sites = [
   {name:'Crescent Bay', x:27952,z:7570,agl:4.5, yaw:3,pitch:-13,bank:-4, speed:17}
 ];
 export const materials=['stone','grass','snow','foam','cliffs','meadow','ice','sand','aerial_rocks_02','aerial_grass_rock','snow_field_aerial','coast_sand_rocks_02','rock_face_03','rocky_terrain_03',
-  'aerial_rocks_02_n','rock_face_03_n','aerial_grass_rock_n','snow_field_aerial_n','coast_sand_rocks_02_n'];
+  'aerial_rocks_02_n','rock_face_03_n','aerial_grass_rock_n','snow_field_aerial_n','coast_sand_rocks_02_n',
+  'terrain-dark_rock_02','terrain-rock_face_04','terrain-rocky_terrain_02','terrain-sparse_grass','terrain-leafy_grass','terrain-forest_ground_04','terrain-snow_04','terrain-damp_beach_sand_02','terrain-coast_sand_04'];
 export const assets={};
 const fields = {};
 async function getField(name,w,h) {

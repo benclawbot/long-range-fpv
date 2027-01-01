@@ -1,0 +1,247 @@
+[
+  {
+    "name": "dark_rock_02",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/dark_rock_02",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_rock_02/dark_rock_02_diff_1k.jpg",
+    "source_md5": "92e53acc3f9878b525d0234d8c51fadf",
+    "source_sha256": "09cf66947bfe49fa1278ff341159063a43d96aae0bdf9f21536ff94feddef322",
+    "source_resolution": [
+      1024,
+      1024
+    ],
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "file": "terrain-dark_rock_02.webp",
+    "sha256": "113492e2e32eb6eda9253d70f237b602225166cfa634b40a4976a42c39ce7267",
+    "mean": [
+      0.22867679969957055,
+      0.20275292490063196,
+      0.17276805802910833
+    ],
+    "dimensions": [
+      512,
+      512
+    ]
+  },
+  {
+    "name": "rock_face_04",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/rock_face_04",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_04/rock_face_04_diff_1k.jpg",
+    "source_md5": "4f125d5914b417c740ad798a5803cb7f",
+    "source_sha256": "c6be671d52946f04a270ba721b0dc5b00a3cd0ad88bd812c205fadcf642b1a75",
+    "source_resolution": [
+      1024,
+      1024
+    ],
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "file": "terrain-rock_face_04.webp",
+    "sha256": "f03d4a9ff88d5b4cc24fa4b2d0a34fd79ceea4bace34b45f8737bd30aaf2481b",
+    "mean": [
+      0.33160569434085563,
+      0.27940153234162224,
+      0.22139876122588248
+    ],
+    "dimensions": [
+      512,
+      512
+    ]
+  },
+  {
+    "name": "rocky_terrain_02",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/rocky_terrain_02",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain_02/rocky_terrain_02_diff_1k.jpg",
+    "source_md5": "cf604d3868398a6a996cb5ba330dd3ab",
+    "source_sha256": "d570c10b1d5302f4fde9e0e94f4cbab0d5e112fc3fe2b3b91c38a98bd3ddaf4b",
+    "source_resolution": [
+      1024,
+      1024
+    ],
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "file": "terrain-rocky_terrain_02.webp",
+    "sha256": "2456f5d059c6a05e23db56764a84314d7345e3e26f76045974f28c9ff54ef44a",
+    "mean": [
+      0.3132923350616524,
+      0.3075134277345806,
+      0.11008607453013611
+    ],
+    "dimensions": [
+      512,
+      512
+    ]
+  },
+  {
+    "name": "sparse_grass",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/sparse_grass",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sparse_grass/sparse_grass_diff_1k.jpg",
+    "source_md5": "5d0aba796e1b5882555161c16b10ee9d",
+    "source_sha256": "ae94f2b34597b9108eefd88217f55eccaec6d6b382e858a478ee92df90e66617",
+    "source_resolution": [
+      1024,
+      1024
+    ],
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "file": "terrain-sparse_grass.webp",
+    "sha256": "49aefbd0567f12a787bd20e0531c7e5fa1902eefd7f561644e63a42eb46d0503",
+    "mean": [
+      0.31135334688088717,
+      0.24077172372874767,
+      0.08314469281385695
+    ],
+    "dimensions": [
+      512,
+      512
+    ]
+  },
+  {
+    "name": "leafy_grass",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/leafy_grass",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+    "source_md5": "0dbc071e91d6905edfcfbe8eb785a1ab",
+    "source_sha256": "cfa40bc9d9417d1852db8753a8d5917f110c40101179f63543c382e39bc05e4a",
+    "source_resolution": [
+      1024,
+      1024
+    ],
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "file": "terrain-leafy_grass.webp",
+    "sha256": "1c33dc871aac955437ff4e991b0d8b045d1985a0a38bbc3ef4e1a67825529038",
+    "mean": [
+      0.592186407949321,
+      0.5150592878752907,
+      0.34953427782257207
+    ],
+    "dimensions": [
+      512,
+      512
+    ]
+  },
+  {
+    "name": "forest_ground_04",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/forest_ground_04",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_diff_1k.jpg",
+    "source_md5": "6ad9df4d731a238299806f739a26af83",
+    "source_sha256": "50a4dda30875020c64385261aa7e00e2155b592302fa6794165f58fae73cbd2c",
+    "source_resolution": [
+      1024,
+      1024
+    ],
+    "authors": {
+      "Rob Tuytel": "Photography, Processing",
+      "Rico Cilliers": "Minor adjustment"
+    },
+    "file": "terrain-forest_ground_04.webp",
+    "sha256": "dbd2c373107dc4b2440ebedaa2af8d945ffd1f7def6ec536e92fcfb97b13fb46",
+    "mean": [
+      0.4167807186351723,
+      0.35214251349964704,
+      0.26537750842541513
+    ],
+    "dimensions": [
+      512,
+      512
+    ]
+  },
+  {
+    "name": "snow_04",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/snow_04",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_04/snow_04_diff_1k.jpg",
+    "source_md5": "2f0b4c5ab7d3a79700a9f0a463199893",
+    "source_sha256": "65b228b18c738aced0fbbeae64754389622f58618da155ab58f52d4233e9094b",
+    "source_resolution": [
+      1024,
+      1024
+    ],
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "file": "terrain-snow_04.webp",
+    "sha256": "638a577b5939f066cab2c46a54e1bc56d2e945fe014ca7df31fcd594f195e52d",
+    "mean": [
+      0.5992638831046108,
+      0.5948659709856514,
+      0.577446836583857
+    ],
+    "dimensions": [
+      512,
+      512
+    ]
+  },
+  {
+    "name": "damp_beach_sand_02",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/damp_beach_sand_02",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/damp_beach_sand_02/damp_beach_sand_02_diff_1k.jpg",
+    "source_md5": "b00c2c1d1c4bc9169ba0ec6bf6d8e2dd",
+    "source_sha256": "805e60b02106f73baeb0af15d593afe83a2e793d7c705d4c21df9ff68d980a5a",
+    "source_resolution": [
+      1024,
+      1024
+    ],
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "file": "terrain-damp_beach_sand_02.webp",
+    "sha256": "93835eb2f5ef08bb24aae5274e1b02d6b6c334b9eba23ba332afa1a1c15733ba",
+    "mean": [
+      0.3606193093693569,
+      0.33292809280709995,
+      0.2704706827801395
+    ],
+    "dimensions": [
+      512,
+      512
+    ]
+  },
+  {
+    "name": "coast_sand_04",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/coast_sand_04",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_04/coast_sand_04_diff_1k.jpg",
+    "source_md5": "24ff279e160cdcad409bad4201e57dd2",
+    "source_sha256": "2a016af5b70e86124cbfe044aff71367dac8884ec013f9ffdae1878b329f295c",
+    "source_resolution": [
+      1024,
+      1024
+    ],
+    "authors": {
+      "Rob Tuytel": "Photography, Processing",
+      "Dario Barresi": "Processing"
+    },
+    "file": "terrain-coast_sand_04.webp",
+    "sha256": "181ee6c75644e3148c23775a8a2a84006354ae8e926b56eabf081c59568deaaf",
+    "mean": [
+      0.3694708581065214,
+      0.3286771886490209,
+      0.24980358048999687
+    ],
+    "dimensions": [
+      512,
+      512
+    ]
+  }
+]

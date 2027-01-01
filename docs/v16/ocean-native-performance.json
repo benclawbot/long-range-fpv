@@ -1,0 +1,28 @@
+{
+  "V15": {
+    "samples": 50,
+    "meanMs": 160.0192788600043,
+    "softwareFramesPerSecond": 6.24924701026098,
+    "sceneMedianMs": {
+      "forest-low": 173.17450799998824,
+      "shore-aerial": 158.09796000007736,
+      "shore-low": 140.0201754999557,
+      "summit": 148.5902795000129,
+      "swell-face": 170.15006249999942
+    }
+  },
+  "V16": {
+    "samples": 25,
+    "meanMs": 175.1611000000139,
+    "softwareFramesPerSecond": 5.709030144249612,
+    "sceneMedianMs": {
+      "forest-low": 196.7154239998763,
+      "shore-aerial": 167.63862900006643,
+      "shore-low": 139.14832599994043,
+      "summit": 172.56600700011404,
+      "swell-face": 185.95718500000658
+    }
+  },
+  "method": "Native software GLES llvmpipe (LP_NUM_THREADS=3), matched 960x540 views, 5 post-warmup samples each, two baseline passes and one final pass. Shared compute contention possible. Not phone or physical GPU FPS.",
+  "sameDrawsAndTriangles": true
+}
