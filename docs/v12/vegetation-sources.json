@@ -1,0 +1,148 @@
+{
+  "license": "CC0 1.0",
+  "sources": [
+    {
+      "asset": "fir_tree_01",
+      "url": "https://polyhaven.com/a/fir_tree_01",
+      "file": "fir_tree_01_twig_diff_2k.jpg",
+      "sha256": "5504646d484a08649a9cd14402860063e69fd10072238f5afe72214e6bf478be",
+      "md5": "6d023f52dab632b031a2ab8e5a27541f"
+    },
+    {
+      "asset": "fir_tree_01",
+      "url": "https://polyhaven.com/a/fir_tree_01",
+      "file": "fir_tree_01_twig_alpha_2k.jpg",
+      "sha256": "69c1a0ab17e57ef3b74913ba883b853e1c7a9409a9a43743cce1dd756a7adfee",
+      "md5": "2adf3baea4bc1efc98693c5427cd872f"
+    },
+    {
+      "asset": "fir_tree_01",
+      "url": "https://polyhaven.com/a/fir_tree_01",
+      "file": "fir_tree_01_twig_nor_gl_2k.jpg",
+      "sha256": "874596561e6fa69ae6fc381e77180298441bd469b3918bb493436ea829ccd815",
+      "md5": "2072f6b164184f0ca9b41f8623bfec06"
+    },
+    {
+      "asset": "pine_tree_01",
+      "url": "https://polyhaven.com/a/pine_tree_01",
+      "file": "pine_tree_01_twig_diff_2k.jpg",
+      "sha256": "288f8752514dfcfb78e5d6bc927b585605a13b050a1a79de78044f7c0574c0fc",
+      "md5": "45d577b1b780711976147d66234a1f4c"
+    },
+    {
+      "asset": "pine_tree_01",
+      "url": "https://polyhaven.com/a/pine_tree_01",
+      "file": "pine_tree_01_twig_alpha_2k.jpg",
+      "sha256": "f5ed442eb05363114c79901136feddbf500b7c089ae991e7e4b9ff250ea47195",
+      "md5": "62d321c31d625a3cf786db46b729f8c6"
+    },
+    {
+      "asset": "pine_tree_01",
+      "url": "https://polyhaven.com/a/pine_tree_01",
+      "file": "pine_tree_01_twig_nor_gl_2k.jpg",
+      "sha256": "d1275b97c77199d22aa523bb408389d1c661517fee1a73961b2f64d0697819c2",
+      "md5": "843dd3359c958c7a8bfd60f55fb4fb80"
+    },
+    {
+      "asset": "pine_tree_01",
+      "url": "https://polyhaven.com/a/pine_tree_01",
+      "file": "pine_tree_01_bark_diff_2k.jpg",
+      "sha256": "359bb1be7aab30f5b79d391af9ef088503d6d135d529c9fc06bce60adf28ef60",
+      "md5": "f420cb9ca2e845cd988f3bcf03c41a85"
+    },
+    {
+      "asset": "pine_tree_01",
+      "url": "https://polyhaven.com/a/pine_tree_01",
+      "file": "pine_tree_01_bark_nor_gl_2k.jpg",
+      "sha256": "5b0cc5c45f8f42c2bb7f20518f6a06485d4eaa5444380907916e278517cc5b1e",
+      "md5": "da6eb7bc3c4eafea4e8ed696f7891a73"
+    },
+    {
+      "asset": "fern_02",
+      "url": "https://polyhaven.com/a/fern_02",
+      "file": "fern_02_diff_2k.jpg",
+      "sha256": "9ee18172170728050871772e2cd6d8d37b52f9138e61b49b04486623f9caf84b",
+      "md5": "ba8bbb9dc9ff55bdc081565cd926d776"
+    },
+    {
+      "asset": "fern_02",
+      "url": "https://polyhaven.com/a/fern_02",
+      "file": "fern_02_alpha_2k.jpg",
+      "sha256": "9882f62a38def23a8707584e413a9ef210bb5819d9c60179a003a250b3d06279",
+      "md5": "d40d1b382fc02a7d4f78a358b206ace5"
+    },
+    {
+      "asset": "fern_02",
+      "url": "https://polyhaven.com/a/fern_02",
+      "file": "fern_02_nor_gl_2k.jpg",
+      "sha256": "dfe1ac4a428d21f7c134411500177d66b8dd800c8fec6f0040c50f44414a777b",
+      "md5": "00936dff4661dc9fe1f2fbe6c000615a"
+    },
+    {
+      "asset": "fern_02",
+      "url": "https://polyhaven.com/a/fern_02",
+      "file": "fern_02_arm_2k.jpg",
+      "sha256": "1eaf9bd29e2d83a77ca5d89bdddebcd9216b8b4ba244644580fe5b89bbe713f1",
+      "md5": "7f7b46e813a3cb4811405191de0ecdce"
+    },
+    {
+      "asset": "fern_02",
+      "url": "https://polyhaven.com/a/fern_02",
+      "file": "fern_02.bin",
+      "sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c",
+      "md5": "c061e9255f7d36ae9ce0e92ef3e100b2"
+    },
+    {
+      "asset": "fern_02",
+      "url": "https://polyhaven.com/a/fern_02",
+      "file": "fern_02_1k.gltf",
+      "sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f",
+      "md5": "cf276874d37bfb73c299504a6b355b77"
+    }
+  ],
+  "assets": [
+    {
+      "oldPath": "proc-flora-v84-9609e4cf00c266dd.webp",
+      "newPath": "ph-flora-ferns-v110-3a8caa5a519a711e.webp",
+      "bytes": 1198462,
+      "sha256": "3a8caa5a519a711ec19802b9a6b71f30fa2c2212ae9f559e3c3a2b20af45fdaa"
+    },
+    {
+      "oldPath": "proc-detail-v84-82354084ad3b815f.webp",
+      "newPath": "ph-detail-ferns-v110-c66d2565e4d8763c.webp",
+      "bytes": 471986,
+      "sha256": "c66d2565e4d8763c7b051e12d12a41a01e4ff3e90ca6078b2801e227f91d4e96"
+    },
+    {
+      "oldPath": "proc-forest-warm-v84-ccee7b8c0e1efec0.webp",
+      "newPath": "ph-forest-warm-ferns-v110-bc87c65931a9554a.webp",
+      "bytes": 1405608,
+      "sha256": "bc87c65931a9554a5ec98ed55cb04f6c7533051f8f6c4cdc1cc3ae7b5dcc6afa"
+    },
+    {
+      "oldPath": "proc-forest-cold-v84-f1636cb35fb2745c.webp",
+      "newPath": "ph-forest-cold-v110-9cba75c9e3fdfac3.webp",
+      "bytes": 1321740,
+      "sha256": "9cba75c9e3fdfac37d73999f90fe7240d14e1c4568f726e0ac475b06efcd2b67"
+    },
+    {
+      "oldPath": "proc-forest-dry-v84-10e6f1bc3e982a51.webp",
+      "newPath": "ph-forest-dry-v110-50bf4a8aeafd67eb.webp",
+      "bytes": 1376722,
+      "sha256": "50bf4a8aeafd67eb154907f9bdf15696599c2dc2a4d27c1322deda363e811b36"
+    },
+    {
+      "oldPath": "proc-mesh-v83-716b0c22f1cab086.raw.gz",
+      "newPath": "ph-mesh-v110-7d78b01792fdfa5c.raw.gz",
+      "bytes": 738628,
+      "sha256": "7d78b01792fdfa5c6f8e35d66c854c3948bd47dd79f8410ae239fb4a349532d3"
+    },
+    {
+      "oldPath": "proc-verge-v84-f91178be29047f0f.webp",
+      "newPath": "ph-verge-ferns-v110-d9b27470b51e6759.webp",
+      "bytes": 291342,
+      "sha256": "d9b27470b51e67596242c6d1c0de6138ca73f9b62d8aa75c1c0bb75f6e01402a"
+    }
+  ],
+  "notes": "Genuine Poly Haven fir/pine photographic twig and bark source maps, actual fern_02_a/d meshes decimated in Blender. Existing procedural conifer skeletons and roots retained; matched fixed two-view impostors rebaked. No additional texture units or runtime shadow passes."
+}

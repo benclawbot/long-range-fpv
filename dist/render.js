@@ -1,4 +1,5 @@
-import {bindRelief,stoneMesh} from './geology.js';
+import {bindRelief,stoneMesh,fields} from './geology.js';
+import {makeForestRenderer} from './forest.js';
 import {assets,materials,clamp,mix,ground} from './world.js';
 import * as shaders from './shaders.js';
 
@@ -6,13 +7,18 @@ export function daylight(hour){
   const t=(hour-6)*Math.PI/12;
   const up=Math.sin(t);
   const sunDir=[Math.cos(t),up*.89,up*.456];
-  const day=clamp(.47+up*1.4,0,1);
-  const rise=clamp((up+.035)*4,0,1);
-  const warm=1-clamp(up*1.14,0,1);
+  const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+  const day=smooth((up+.13)/.58);
+  const rise=smooth((up+.025)/.25);
+  const warm=1-smooth((up-.04)/.83);
+  // The measured sky-only irradiance of the source panorama is
+  // RGB 1:1.176:1.747 (solar disk excluded). One directional sun supplies
+  // direct light; the environment provides cool fill, not a second sun.
+  const fill=.195*day, twilight=(1-day)*Math.max(0,1-Math.abs(up)/.45);
   return {sunDir,daylight:day,
-    solar:[1.21,1.07-.51*warm,.96-.72*warm].map(v=>v*rise),
-    ambient:[.017+.258*day,.028+.315*day,.062+.424*day],
-    haze:[.10+day*(.58+.24*warm),.145+day*.62,.255+day*(.6-.22*warm)]};
+    solar:[1.31,1.18-.58*warm,1.05-.78*warm].map(v=>v*rise),
+    ambient:[.014+fill+twilight*.030,.022+fill*1.176+twilight*.026,.042+fill*1.747+twilight*.036],
+    haze:[.082+day*(.49+.14*warm)+twilight*.19,.105+day*.558+twilight*.08,.175+day*.595+twilight*.055]};
 }
 // Terrain is drawn as nested square rings. Their total cost is independent of map size.
 export function rings(n,first=0){
@@ -43,7 +49,7 @@ export function webRenderer(gl,low){
     gl.texParameteri(kind,gl.TEXTURE_MIN_FILTER,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
     gl.texParameteri(kind,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]){
-      gl.texParameteri(kind,axis,key==='relief'?gl.REPEAT:key==='mats'?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE);
+      gl.texParameteri(kind,axis,key==='relief'||(key==='sky'&&axis===gl.TEXTURE_WRAP_S)?gl.REPEAT:key==='mats'?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE);
     }
     if(mips&&anis)gl.texParameterf(kind,anis.TEXTURE_MAX_ANISOTROPY_EXT,low?2:4);
     return tex;
@@ -71,6 +77,13 @@ export function webRenderer(gl,low){
   texture('mats',array,true);
   gl.texStorage3D(array,10,gl.RGBA8,512,512,materials.length);
   materials.forEach((name,i)=>gl.texSubImage3D(array,0,0,0,i,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,assets[name]));
+  gl.generateMipmap(array);
+  // Source-resolution-derived near scans are one mipmapped texture array,
+  // no extra pass. Mobile/performance use the existing material array.
+  const sharpScans=!low&&['near-rock','near-moss','near-snow'].every(k=>assets[k]);
+  texture('nearScans',array,true);gl.texParameteri(array,gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT);gl.texParameteri(array,gl.TEXTURE_WRAP_T,gl.MIRRORED_REPEAT);
+  if(sharpScans){gl.texStorage3D(array,11,gl.RGBA8,1024,1024,3);['near-rock','near-moss','near-snow'].forEach((k,i)=>gl.texSubImage3D(array,0,0,0,i,1024,1024,1,gl.RGBA,gl.UNSIGNED_BYTE,assets[k]));}
+  else {gl.texStorage3D(array,1,gl.RGBA8,1,1,3);gl.texSubImage3D(array,0,0,0,0,1,1,3,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(12).fill(128));}
   gl.generateMipmap(array);
   const updateRelief=bindRelief(gl,texture,units);
   const shadowSize=low?768:1280;
@@ -106,6 +119,7 @@ export function webRenderer(gl,low){
     }
     return {id,loc};
   }
+  const forest=makeForestRenderer(gl,program,shaders,texture,units,fields,ground,low);
   const land=program(shaders.landVS,shaders.landFS);
   const sea=program(shaders.seaVS,shaders.seaFS);
   const sky=program(shaders.screenVS,shaders.skyFS);
@@ -138,13 +152,20 @@ export function webRenderer(gl,low){
   const shadowLand=program(shaders.shadowVS,shaders.depthFS);
 
   const terrain=upload(rings(low?44:66),11);
+  // Low preset keeps the same finest mesh spacing, with earlier LOD transitions.
+  // It is preallocated once so the adaptive budget never allocates during flight.
+  const compactTerrain=low?terrain:upload(rings(44),11);
   const casters=upload(rings(low?44:66,1),5);
   const water=upload(rings(low?32:46),12);
+  const compactWater=low?water:upload(rings(32),12);
   const distantWater=upload(rings(24,8),12);
   const discardDepth=[gl.DEPTH_ATTACHMENT];
   const frame=gl.createFramebuffer(),depth=gl.createRenderbuffer();
-  let width=0,height=0;
+  let width=0,height=0,compact=low;
   return function render(view,time,opt,scale=1){
+    if(low||opt.quality==='Performance')compact=true;
+    else if(opt.quality!=='Adaptive'||scale>.77)compact=false;
+    else if(scale<.65)compact=true;
     const extraDetail=opt.quality!=='Performance'&&scale>.59;
     const {pos,f,r,u,tx,ty}=view;
     updateRelief(pos[0],pos[2],ground);
@@ -168,6 +189,7 @@ export function webRenderer(gl,low){
       lastHour=opt.hour;
     }
     lighting.shadeCenter=shadeCenter||pos;
+    forest?.update(view,opt,scale,compact);
     function draw(obj,count,side=0,spacing=0){
       gl.useProgram(obj.id);
       const l=obj.loc;
@@ -175,6 +197,8 @@ export function webRenderer(gl,low){
       if(l.lens)gl.uniform2f(l.lens,tx,ty);
       if(l.basis)gl.uniformMatrix3fv(l.basis,false,basis);
       if(l.time)gl.uniform1f(l.time,time);
+      if(l.renderQuality)gl.uniform1f(l.renderQuality,opt.quality==='Performance'||low?0:scale);
+      if(l.nearScansReady)gl.uniform1f(l.nearScansReady,sharpScans&&opt.quality!=='Performance'?1:0);
       if(l.strength)gl.uniform1f(l.strength,clamp(view.speed/49,0,1.36)*opt.blur);
       for(const key in lighting)if(l[key]){
         if(key==='daylight')gl.uniform1f(l[key],lighting[key]);
@@ -204,6 +228,7 @@ export function webRenderer(gl,low){
       gl.viewport(0,0,shadowSize,shadowSize);
       gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
       draw(shadowLand,casters);
+      forest?.paint(view,time,lighting,shadows,true);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
     gl.viewport(0,0,gl.canvas.width,gl.canvas.height);
@@ -221,13 +246,14 @@ export function webRenderer(gl,low){
     gl.bindTexture(target,null);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);draw(land,terrain);gl.disable(gl.CULL_FACE);
+    gl.enable(gl.CULL_FACE);draw(land,compact?compactTerrain:terrain);gl.disable(gl.CULL_FACE);
+    forest?.paint(view,time,lighting,shadows);
 
     if(view.agl<120){
       draw(scatter,stone.indices.length,low?12:18,6.5);
       if(view.agl<18)draw(scatter,12,low?32:50,.51);
     }
-    if(pos[0]>12000)draw(sea,pos[0]<25000?distantWater:water);
+    if(pos[0]>12000)draw(sea,pos[0]<25000?distantWater:compact?compactWater:water);
     gl.depthFunc(gl.LEQUAL);draw(sky);gl.depthFunc(gl.LESS);
     if(extraDetail&&((pos[1]<30&&pos[0]>25500)||(pos[0]>23700&&pos[0]<29300&&pos[2]>6200&&pos[2]<12500))){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);

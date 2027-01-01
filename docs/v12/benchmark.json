@@ -1,0 +1,129 @@
+{
+  "renderer": "Native OpenGL ES draw-stream replay, software Mesa llvmpipe; not a hardware FPS benchmark",
+  "resolution": [
+    1280,
+    720
+  ],
+  "scenes": [
+    {
+      "name": "summit",
+      "camera_position": [
+        25146,
+        1996.2036010702457,
+        11484
+      ],
+      "before": {
+        "samples": 4,
+        "median_ms": 114.15,
+        "p95_ms": 115.29,
+        "median_draws": 6.0,
+        "median_triangles": 546058.0
+      },
+      "after": {
+        "samples": 4,
+        "median_ms": 122.87,
+        "p95_ms": 164.36,
+        "median_draws": 9.0,
+        "median_triangles": 559658.0
+      },
+      "mean_absolute_RGB_delta_0_255": 24.49,
+      "changed_pixels_gt_10_percent": 90.32
+    },
+    {
+      "name": "ridge",
+      "camera_position": [
+        26794,
+        952.5977055846587,
+        9110
+      ],
+      "before": {
+        "samples": 4,
+        "median_ms": 115.01,
+        "p95_ms": 115.92,
+        "median_draws": 6.0,
+        "median_triangles": 546058.0
+      },
+      "after": {
+        "samples": 4,
+        "median_ms": 145.23,
+        "p95_ms": 177.96,
+        "median_draws": 12.0,
+        "median_triangles": 575298.0
+      },
+      "mean_absolute_RGB_delta_0_255": 19.58,
+      "changed_pixels_gt_10_percent": 88.07
+    },
+    {
+      "name": "cliff",
+      "camera_position": [
+        27933,
+        216.6199622633679,
+        8340
+      ],
+      "before": {
+        "samples": 4,
+        "median_ms": 131.32,
+        "p95_ms": 135.46,
+        "median_draws": 6.0,
+        "median_triangles": 546058.0
+      },
+      "after": {
+        "samples": 4,
+        "median_ms": 144.38,
+        "p95_ms": 163.07,
+        "median_draws": 12.0,
+        "median_triangles": 595794.0
+      },
+      "mean_absolute_RGB_delta_0_255": 21.24,
+      "changed_pixels_gt_10_percent": 92.39
+    },
+    {
+      "name": "bay",
+      "camera_position": [
+        27952,
+        4.5,
+        7570
+      ],
+      "before": {
+        "samples": 4,
+        "median_ms": 147.75,
+        "p95_ms": 159.72,
+        "median_draws": 7.0,
+        "median_triangles": 556058.0
+      },
+      "after": {
+        "samples": 4,
+        "median_ms": 118.78,
+        "p95_ms": 121.09,
+        "median_draws": 11.0,
+        "median_triangles": 573154.0
+      },
+      "mean_absolute_RGB_delta_0_255": 48.12,
+      "changed_pixels_gt_10_percent": 96.37
+    },
+    {
+      "name": "forest-low",
+      "camera_position": [
+        27950,
+        295.0124689728909,
+        8800
+      ],
+      "before": {
+        "samples": 4,
+        "median_ms": 115.31,
+        "p95_ms": 125.47,
+        "median_draws": 6.0,
+        "median_triangles": 546058.0
+      },
+      "after": {
+        "samples": 4,
+        "median_ms": 162.07,
+        "p95_ms": 171.75,
+        "median_draws": 14.0,
+        "median_triangles": 633802.0
+      },
+      "mean_absolute_RGB_delta_0_255": 23.96,
+      "changed_pixels_gt_10_percent": 95.74
+    }
+  ]
+}

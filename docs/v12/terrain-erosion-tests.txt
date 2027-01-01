@@ -1,0 +1,3 @@
+Coast-world overlap: 40960 samples; p99 delta disagreement 0.048 m, max 0.377 m
+12265 launch guard and 9850 waterfall corridor interpolated samples exactly unchanged
+Max new delta change across 2cm at coast/world seam 0.029 m; at world/horizon seam 0.0291 m

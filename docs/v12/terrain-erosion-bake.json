@@ -1,0 +1,27 @@
+{
+  "world": {
+    "samples": 8388608,
+    "changed": 7318991,
+    "minMeters": -105.0,
+    "maxMeters": 82.0,
+    "meanAbsMeters": 11.215572357177734,
+    "protectedShore": 1038962
+  },
+  "coast": {
+    "samples": 4194304,
+    "changed": 3210790,
+    "minMeters": -75.75,
+    "maxMeters": 61.8125,
+    "meanAbsMeters": 7.085177898406982,
+    "protectedShore": 913188
+  },
+  "horizon": {
+    "samples": 1310720,
+    "changed": 854669,
+    "minMeters": -105.0,
+    "maxMeters": 82.0,
+    "meanAbsMeters": 20.802658081054688,
+    "protectedShore": 454372
+  },
+  "elapsedSeconds": 11.31
+}

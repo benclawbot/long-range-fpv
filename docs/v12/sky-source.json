@@ -1,0 +1,15 @@
+{
+  "asset": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+  "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+  "authors": {"Greg Zaal": "Original", "Jarod Guest": "Sky edits"},
+  "license": "CC0-1.0",
+  "licenseUrl": "https://polyhaven.com/license",
+  "sourceHDR": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+  "sourceHDRMD5": "816340c969d2e60d659051d13ac3c4dc",
+  "sourceResolution": [4096,2048],
+  "derivedResolution": [3072,768],
+  "output": "dist/media/sky.webp",
+  "bake": "python3 tools/bake-sky.py kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+  "measuredSkyOnlyIrradianceRelativeRGB": [1,1.17608751,1.74712656],
+  "note": "Upper hemisphere from unclipped RGBE HDR radiance, source solar disk and glare removed, filmic chroma-preserving exposure compressed to RGBA8-compatible sky texture; the actual directional light and analytic solar disk share the selected time of day. Sky source aligns to solar azimuth; this is not real-time cloud illumination or a volumetric sky simulation."
+}

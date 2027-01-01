@@ -8,7 +8,7 @@ Choose a spot on the 32.8 × 16.4 km map and fly freely. The five numbered launc
 
 ## In flight
 
-These are 1440 × 810 frames from the game's renderer, captured offscreen with the HUD hidden. The banner uses the original Snow Summit launch artwork.
+These are actual frames from the game's renderer, captured offscreen with the HUD hidden. The summit, woodland, coast and surf captures show V12; the other two are archived views. The banner uses the original Snow Summit launch artwork.
 
 | 01 · Snow Summit | 02 · Rock Saddle |
 | --- | --- |
@@ -17,6 +17,10 @@ These are 1440 × 810 frames from the game's renderer, captured offscreen with t
 | [![A few metres above the grass](docs/grass.jpg)](docs/grass.jpg) | [![Turning toward the crescent beach](docs/cove.jpg)](docs/cove.jpg) |
 | **05 · Crescent Bay** | **Off route · Western range** |
 | [![Skimming a breaking wave](docs/surf.jpg)](docs/surf.jpg) | [![Snowfields and peaks in afternoon light](docs/range.jpg)](docs/range.jpg) |
+
+## V12 · Eroded landscapes, woodland, light and coastal optics
+
+Seven coordinated scenery upgrades: offline hydraulic, thermal and wind erosion; a photographic sky with coherently calibrated daylight and atmospheric depth; strata and slope-aware multiscale materials; ecologically placed, instanced forests with aerial canopy levels; depth-aware coast, water and waterfalls; directional edge antialiasing and restrained speed optics. The original coastline, launch grounds, waterfall routes, flight model, sound and controller settings are preserved. [Matched before/after engine screenshots and regression report](docs/v12/README.md).
 
 ## First flight
 
@@ -46,7 +50,7 @@ Hold Shift for fine keyboard turns. Touch throttle holds its last position in Ac
 
 ## Rendering and flight model
 
-The game targets 60 FPS on mobile and desktop. Adaptive graphics adjusts resolution and can reduce sea spray under load. Choose 30 FPS for a steadier frame budget or Performance for reduced effects. Actual throughput depends on the device. CPU in the readout means WebGL 2 is unavailable and the simplified fallback is running.
+The game targets 60 FPS on mobile and desktop. Adaptive graphics adjusts resolution, material sampling, sea spray and forest budgets. In a constrained budget, the compact terrain and wave rings retain the finest spacing but transition to coarser levels sooner. Choose 30 FPS for a steadier frame budget or Performance for reduced effects. Actual throughput depends on the device. CPU in the readout means WebGL 2 is unavailable and the simplified fallback is running.
 
 The physics loop runs at 240 Hz. It integrates body-axis angular rates, rotor lag, thrust, gravity and directional drag. The curve implementation follows [Betaflight Actual rates](https://betaflight.com/docs/wiki/guides/current/Rate-Calculator). The aircraft uses an approximate long-range quad model with a 4.2 to 1 thrust-to-weight ratio. The terrain and sea enforce minimum clearance. This is a free-flight simulator with no crash damage.
 
@@ -83,11 +87,11 @@ Visit [localhost](http://localhost:8000/) in a current browser with WebGL 2 and 
 - `node tests/flight.mjs` uses Node 24 to exercise all five launches, controls, frame pacing, save slots, mesh integrity and wave clearance.
 - `node tests/geometry.mjs` checks closed edges, packed heights, terrain streaming and matched grid boundaries.
 - `node tests/shore.mjs` checks wave clearance above the seabed across the coast, six low passes and a 12-second run along Crescent Bay.
-- `python3 tests/check-shaders.py` compiles and links the seven shader programs on Linux with EGL and GLES 3.
+- `python3 tests/check-shaders.py` compiles and links the nine shader programs on Linux with EGL and GLES 3.
 
 ### Optional asset rebuild
 
-The map baker writes intermediate files to `/tmp`. On Linux with a C++17 compiler, OpenMP, Node.js and ImageMagick installed, the following commands replace the packaged map files.
+For the V12 erosion pass, use the exact original V11 media as input; [reproduction and validation](docs/v12/terrain-erosion.md). Do not apply the erosion pass twice to already-weathered heights. The original map baker writes intermediate files to `/tmp`. On Linux with a C++17 compiler, OpenMP, Node.js and ImageMagick installed, the following commands replace the packaged map files.
 
 ```sh
 g++ -O3 -std=c++17 -fopenmp landscape.cpp -o /tmp/fpv-landscape

@@ -118,7 +118,10 @@ struct Color{
     Color operator+(const Color&v)const{return {r+v.r,g+v.g,b+v.b};}
     Color blend(Color v,float f)const{return *this*(1-f)+v*f;}
 };
+#include "tools/terrain-erosion.hpp"
 void bake(const char *name,int w,int h,int step,int ox,int oz){
+    HeightGrid baseline;
+    if(!baselineFolder.empty())baseline=readHeight(baselineFolder+"/"+name+".bin",w,h,step,ox,oz);
     vector<float> heights(w*h),light(w*h),visibility(w*h);
     vector<u8> rgb(w*h*3),albedo(w*h*3),horizon(w*h*3);
     vector<uint16_t> packed(w*h);
@@ -126,9 +129,11 @@ void bake(const char *name,int w,int h,int step,int ox,int oz){
     #pragma omp parallel for
     for(int j=0;j<h;j++)for(int i=0;i<w;i++){
         int k=i+j*w;
-        float y=field(ox+i*step,oz+j*step);
-        heights[k]=y;
-        packed[k]=round((y+128)*16);
+        float x=ox+i*step,z=oz+j*step;
+        float y=baseline.y.empty()?field(x,z):baseline.y[k];
+        if(!baseline.y.empty())y+=erosionAt(x,z)*terrainProtection(x,z,y);
+        packed[k]=round((clamp(y,-100.f,3550.f)+128)*16);
+        heights[k]=baseline.y.empty()?y:packed[k]/16.f-128;
     }
     // Shadow rays toward west-southwest, sky visibility integrated over eight azimuths.
     #pragma omp parallel for
@@ -171,6 +176,18 @@ void bake(const char *name,int w,int h,int step,int ox,int oz){
         snow*=1-smooth(1.37,2.56,slope);
         Color rock=Color{96,92,85}.blend({159,151,136},sat(.5+.28*patch+.36*detail+.21*grain));
         Color moss=Color{72,93,44}.blend({168,151,73},sat(.35+.33*patch+.16*detail+.15*grain));
+        if(!baseline.y.empty()){
+            float change=y-baseline.y[k];
+            // Eroded gullies expose coherent strata; alluvial material settles
+            // at the foot of steep slopes. Retain original green/snow semantics.
+            float bedding=.5f+.5f*sin((y+.108f*x-.063f*z+118*fbm(x,z,930,3))*.039f);
+            float mineral=smooth(.21,.76,bedding+.13*detail);
+            float incision=smooth(1,13,-change),debris=smooth(1,11,change);
+            rock=rock.blend(Color{80,82,82}.blend({159,139,112},mineral),(.18f+.56f*incision)*smooth(.30,1.05,slope));
+            rock=rock.blend({155,139,113},debris*.34);
+            grass*=1-incision*smooth(.43,.95,slope)*.43;
+            snow*=1-incision*smooth(.71,1.22,slope)*.32;
+        }
         Color mat=rock.blend(moss,grass).blend({249,251,255},snow);
         if(y<14)mat=mat.blend({226,202,161},(1-smooth(4,11,y))*(1-smooth(.12,.6,slope)));
         // Diffuse one-bounce estimate from visible lit slopes and hemispheric skylight.
@@ -195,16 +212,18 @@ void bake(const char *name,int w,int h,int step,int ox,int oz){
         rgb[3*k+2]=clamp(color.b,0.f,255.f);
     }
     char path[128];
-    sprintf(path,"/tmp/%s.rgb",name);
+    sprintf(path,"%s/%s.rgb",bakeFolder.empty()?"/tmp":bakeFolder.c_str(),name);
     FILE *file=fopen(path,"wb");fwrite(rgb.data(),1,rgb.size(),file);fclose(file);
-    sprintf(path,"/tmp/%sColor.rgb",name);
+    sprintf(path,"%s/%sColor.rgb",bakeFolder.empty()?"/tmp":bakeFolder.c_str(),name);
     file=fopen(path,"wb");fwrite(albedo.data(),1,albedo.size(),file);fclose(file);
-    sprintf(path,"/tmp/%sSky.rgb",name);
+    sprintf(path,"%s/%sSky.rgb",bakeFolder.empty()?"/tmp":bakeFolder.c_str(),name);
     file=fopen(path,"wb");fwrite(horizon.data(),1,horizon.size(),file);fclose(file);
-    sprintf(path,"/tmp/%s.bin",name);
+    sprintf(path,"%s/%s.bin",bakeFolder.empty()?"/tmp":bakeFolder.c_str(),name);
     file=fopen(path,"wb");fwrite(packed.data(),2,w*h,file);fclose(file);
 }
-int main(){
+int main(int argc,char**argv){
+    if(argc==3){baselineFolder=argv[1];bakeFolder=argv[2];prepareErosion();}
+    else if(argc!=1)throw runtime_error("Usage: landscape [baseline-raw-directory output-directory]");
     bake("world",4096,2048,8,0,0);
     bake("coast",2048,2048,3,23552,6144);
     // Continue the same terrain beyond every flight boundary, out past the far clip.

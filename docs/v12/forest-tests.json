@@ -1,0 +1,333 @@
+{
+  "trees": 791722,
+  "models": 3,
+  "sourceVertices": 24558,
+  "cases": [
+    {
+      "site": "Snow Summit",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1700,
+      "lod": [
+        0,
+        0,
+        0,
+        1700
+      ]
+    },
+    {
+      "site": "Snow Summit",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 990,
+      "lod": [
+        0,
+        0,
+        0,
+        990
+      ]
+    },
+    {
+      "site": "Snow Summit",
+      "quality": "Performance",
+      "low": true,
+      "count": 500,
+      "lod": [
+        0,
+        0,
+        0,
+        500
+      ]
+    },
+    {
+      "site": "Rock Saddle",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1939,
+      "lod": [
+        0,
+        0,
+        239,
+        1700
+      ]
+    },
+    {
+      "site": "Rock Saddle",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1138,
+      "lod": [
+        0,
+        0,
+        148,
+        990
+      ]
+    },
+    {
+      "site": "Rock Saddle",
+      "quality": "Performance",
+      "low": true,
+      "count": 593,
+      "lod": [
+        0,
+        0,
+        93,
+        500
+      ]
+    },
+    {
+      "site": "Grass Ridge",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2269,
+      "lod": [
+        0,
+        14,
+        555,
+        1700
+      ]
+    },
+    {
+      "site": "Grass Ridge",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1357,
+      "lod": [
+        0,
+        0,
+        367,
+        990
+      ]
+    },
+    {
+      "site": "Grass Ridge",
+      "quality": "Performance",
+      "low": true,
+      "count": 711,
+      "lod": [
+        0,
+        0,
+        211,
+        500
+      ]
+    },
+    {
+      "site": "Cliff Dive",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1762,
+      "lod": [
+        0,
+        45,
+        428,
+        1289
+      ]
+    },
+    {
+      "site": "Cliff Dive",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1266,
+      "lod": [
+        0,
+        28,
+        284,
+        954
+      ]
+    },
+    {
+      "site": "Cliff Dive",
+      "quality": "Performance",
+      "low": true,
+      "count": 706,
+      "lod": [
+        0,
+        15,
+        191,
+        500
+      ]
+    },
+    {
+      "site": "Crescent Bay",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2137,
+      "lod": [
+        0,
+        0,
+        437,
+        1700
+      ]
+    },
+    {
+      "site": "Crescent Bay",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1096,
+      "lod": [
+        0,
+        0,
+        106,
+        990
+      ]
+    },
+    {
+      "site": "Crescent Bay",
+      "quality": "Performance",
+      "low": true,
+      "count": 559,
+      "lod": [
+        0,
+        0,
+        59,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2759,
+      "lod": [
+        14,
+        45,
+        1000,
+        1700
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1651,
+      "lod": [
+        9,
+        32,
+        620,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 880,
+      "lod": [
+        5,
+        15,
+        360,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2759,
+      "lod": [
+        14,
+        45,
+        1000,
+        1700
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1651,
+      "lod": [
+        9,
+        32,
+        620,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 880,
+      "lod": [
+        5,
+        15,
+        360,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1937,
+      "lod": [
+        0,
+        22,
+        1000,
+        915
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1610,
+      "lod": [
+        0,
+        0,
+        620,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 860,
+      "lod": [
+        0,
+        0,
+        360,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1711,
+      "lod": [
+        0,
+        0,
+        11,
+        1700
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 990,
+      "lod": [
+        0,
+        0,
+        0,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 500,
+      "lod": [
+        0,
+        0,
+        0,
+        500
+      ]
+    }
+  ],
+  "medianSelectionMs": 3.897672000000057,
+  "passed": true
+}

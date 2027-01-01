@@ -1,3 +1,4 @@
+import {loadForest} from './forest.js';
 import {waveHeight} from './ocean.js';
 import {loadRocks,rockHeight} from './geology.js';
 import {HOVER} from './rates.js';
@@ -47,7 +48,7 @@ export async function loadWorld(progress) {
     await img.decode();
     assets[name]=img;
   });
-  tasks.push(loadRocks(),loadRelief(),getField('world',4096,2048),getField('coast',2048,2048),getField('horizon',1280,1024));
+  tasks.push(Promise.all(['near-rock','near-moss','near-snow'].map(async name=>{const img=new Image();img.src='media/'+name+'.webp';await img.decode();assets[name]=img;})).catch(()=>{for(const k of ['near-rock','near-moss','near-snow'])delete assets[k];}),loadForest(),loadRocks(),loadRelief(),getField('world',4096,2048),getField('coast',2048,2048),getField('horizon',1280,1024));
   let count=0;
   await Promise.all(tasks.map(p=>p.then(()=>progress(++count/tasks.length))));
 }

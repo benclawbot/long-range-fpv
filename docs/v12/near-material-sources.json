@@ -1,0 +1,38 @@
+[
+  {
+    "file": "dist/media/near-rock.webp",
+    "source": "rock_ground_02-ground-2k.jpg",
+    "sourceSHA256": "c8d35e03a2d2b2dfb39d686e44e45b9ceff3bdc5e9ed9e82393997b1d2a48880",
+    "sha256": "5bf0b952edbfcf7cde1bbdb221752b199278af7e113604cfc27688eb2418e226",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/rock_ground_02",
+    "resolution": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "file": "dist/media/near-moss.webp",
+    "source": "mossy_rock-ground-2k.jpg",
+    "sourceSHA256": "98ecbd1d19953433f5909b79958992b1da2b45addbee772d1d4c27287f368499",
+    "sha256": "fbf7b772c8010193b999c7ab90a4ab1c3765e88e9c5b79d79d9f7752eb73d08b",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/mossy_rock",
+    "resolution": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "file": "dist/media/near-snow.webp",
+    "source": "snow_03-ground-2k.jpg",
+    "sourceSHA256": "5ea976f2bcfaebff4b725e4ca1fc02d4ffd9f5c2f972cb7ff10473991bf390f7",
+    "sha256": "3b444622712fbf16d7e0ed3dadbbbab84de93b778dac3dd0dc2db82a3e5093d5",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/snow_03",
+    "resolution": [
+      1024,
+      1024
+    ]
+  }
+]

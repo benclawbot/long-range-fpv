@@ -1,0 +1,34 @@
+name: FPV flight and native rendering
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      FPV_PYTHON: /usr/bin/python3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Physics, terrain, coast and ecological placement
+        run: |
+          node tests/flight.mjs
+          node tests/geometry.mjs
+          node tests/shore.mjs
+          node tests/forest.mjs
+          node tests/sky.mjs
+      - name: Install native software GLES
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgles2 libgl1-mesa-dri python3-numpy python3-pil
+      - name: Compile all nine real shader pairs
+        run: /usr/bin/python3 tests/check-shaders.py
+      - name: Replay desktop and performance render streams
+        run: |
+          SCENES=forest-low,bay WIDTH=800 HEIGHT=450 node tests/trace-render.mjs dist "$RUNNER_TEMP/fpv-desktop"
+          /usr/bin/python3 tests/replay-render.py "$RUNNER_TEMP/fpv-desktop"
+          SCENES=forest-low,bay LOW=1 WIDTH=800 HEIGHT=450 node tests/trace-render.mjs dist "$RUNNER_TEMP/fpv-performance"
+          /usr/bin/python3 tests/replay-render.py "$RUNNER_TEMP/fpv-performance"

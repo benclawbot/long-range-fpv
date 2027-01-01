@@ -86,7 +86,11 @@ export function software(canvas){
     const data=frame.data,{r,u,f,tx,ty,pos}=view;
     const [ex,ey,ez]=pos;
     const {sunDir,ambient,solar,haze,daylight:day}=daylight(opt.hour);
-    const skyLight=ambient.map((a,i)=>Math.sqrt(a+solar[i]*.55));
+    const sunAz=Math.atan2(sunDir[0],-sunDir[2]);
+    const sunStrength=clamp(Math.max(...solar)/.95,0,1);
+    const warm=(1-smooth((sunDir[1]-.18)/.50))*sunStrength;
+    const skyLight=[.14+.86*day,.19+.81*day,.30+.70*day].map((v,i)=>v*mix(1,[1.10,.91,.83][i],warm*.63));
+    const fogLight=[.17,.105,.044],molecularColor=[.0000058,.0000135,.0000331];
     depth.fill(0);
     const fx=w/(tx*2),fy=h/(ty*2);
     prepareRelief(ex,ez,ground);
@@ -155,20 +159,18 @@ export function software(canvas){
       }
       const d=1/Math.abs(depth[k]),offset=k*4;
       if(!depth[k]){
-        // Match the WebGL panorama overlap, zenith fade and horizon haze.
+        // Match the WebGL 360-degree panorama, sun alignment and fog hue.
         const inv=1/Math.sqrt(1+sx*sx+sy*sy),elevation=clamp(ry*inv,0,1);
-        const turn=(Math.atan2(rx,-rz)/(2*Math.PI)+1.35)%1;
-        const a=.31+.68*turn;
+        const turn=((Math.atan2(rx,-rz)-sunAz)/(2*Math.PI)+1.59509277)%1;
         const b=(1-2*Math.asin(elevation)/Math.PI)*(sh-1)|0;
-        const t=(b*sw+(a*sw|0))*4;
-        const second=turn>.79?(b*sw+((a-.68)*sw|0))*4:t;
-        const blend=smooth((turn-.79)/.21),zenith=smooth((elevation-.88)/.12);
-        const up=smooth(elevation/.085),pole=(.55*sw|0)*4;
+        const t=(b*sw+(turn*sw|0))*4;
+        const up=smooth(elevation/.105);
         const sun=clamp((rx*sunDir[0]+ry*sunDir[1]+rz*sunDir[2])*inv,0,1);
-        const glow=.25*sun**10+1.8*sun**900+3*smooth((sun-.99985)/.0001);
+        const glow=.10*sun**45+.45*sun**1500+2.8*smooth((sun-.999978)/.000013);
         for(let ch=0;ch<3;ch++){
-          const v=mix(mix(sky[t+ch],sky[second+ch],blend),sky[pole+ch],zenith);
-          data[offset+ch]=mix(255*haze[ch],v*skyLight[ch],up)+255*solar[ch]*glow;
+          const v=sky[t+ch]/255*skyLight[ch];
+          const fog=haze[ch]+solar[ch]*fogLight[ch]*sun**8;
+          data[offset+ch]=255*Math.sqrt(mix(fog*fog,v*v,up)+solar[ch]*glow);
         }
         data[offset+3]=255;
         continue;
@@ -229,10 +231,17 @@ export function software(canvas){
         }
       }
       const range=d*Math.sqrt(1+sx*sx+sy*sy);
-      const lum=light[k],fog=mix(range/(11800+range),1,smooth((range-7900)/3200));
-      data[offset]=red*Math.sqrt(ambient[0]+solar[0]*lum)*(1-fog)+haze[0]*255*fog;
-      data[offset+1]=green*Math.sqrt(ambient[1]+solar[1]*lum)*(1-fog)+haze[1]*255*fog;
-      data[offset+2]=blue*Math.sqrt(ambient[2]+solar[2]*lum)*(1-fog)+haze[2]*255*fog;
+      // Cheap midpoint integration for the CPU-only fallback; preserve
+      // ridge shape at altitude, but let low valleys accumulate haze.
+      const lum=light[k],alt=(Math.max(0,y)+Math.max(0,ey))*.5;
+      const aerosol=Math.exp(-alt*.00070),molecular=Math.exp(-alt*.000125);
+      const phase=clamp((rx*sunDir[0]+ry*sunDir[1]+rz*sunDir[2])*d/range,0,1)**8;
+      for(let ch=0;ch<3;ch++){
+        const v=ch===0?red:ch===1?green:blue;
+        const trans=Math.exp(-range*(.000052*aerosol+molecularColor[ch]*molecular));
+        const lit=v*v*(ambient[ch]+solar[ch]*lum),fog=(haze[ch]+solar[ch]*fogLight[ch]*phase)*255;
+        data[offset+ch]=Math.sqrt(lit*trans+fog*fog*(1-trans));
+      }
       data[offset+3]=255;
     }
     const amount=opt.blur*Math.min(.018,view.speed*.00036);

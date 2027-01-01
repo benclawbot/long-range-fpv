@@ -1,0 +1,5 @@
+Closed stone shell 86 vertices, 252 paired edges, 168 faces
+Sub-millimetre midpoint error at 28820 height byte transitions
+98568 rock samples stable across tile crossings and map jumps
+All land and ocean ring boundaries coincide
+1764 shared ridge heights preserved on approach, including 736 raised rock samples

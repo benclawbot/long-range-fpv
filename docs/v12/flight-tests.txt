@@ -1,0 +1,6 @@
+Rates, throttle, body axes, inverted thrust, hover and assisted leveling OK
+Identical flight replay at 24–144 FPS, 30/60 pacing and adaptive recovery OK
+40,000 simulated steps across all five launches and both modes, mesh indices OK
+Gamepad, migration, settings and independent slots OK
+Crest clearance OK over 16,000 steps, nearshore and open water
+ASL and AGL over mountain and ocean OK
