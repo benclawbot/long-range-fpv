@@ -21,6 +21,7 @@ jobs:
           node tests/throttle-gauge.mjs
           node tests/acro-throttle.mjs
           node tests/fall-hydraulics.mjs
+          node tests/plunging-waves.mjs
           node tests/forest-lod.mjs
           node tests/flight.mjs
           node tests/geometry.mjs

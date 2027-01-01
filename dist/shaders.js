@@ -259,18 +259,21 @@ float hydraulicStation(float elapsed,int lane,int id){
 }
 `;
 const wave=`
-float breakerPhase(vec2 p){
+float breakerPhaseAt(vec2 p,float clock){
   float z=p.y-7550.;
   float bend=.00038*min(1e6,z*z);
-  return (p.x-27900.-bend)*.147+time*1.21+.79*sin(z*.039+time*.27)+.65*sin(z*.016-time*.24)+.38*sin(z*.112+p.x*.014-time*.41);
+  return (p.x-27900.-bend)*.147+clock*1.21+.79*sin(z*.039+clock*.27)+.65*sin(z*.016-clock*.24)+.38*sin(z*.112+p.x*.014-clock*.41);
 }
-float groupHeight(vec2 p){
-  return .86+.29*sin((p.y-7550.)*.019+p.x*.009+time*.25)+.17*sin((p.y-7550.)*.067-p.x*.004-time*.28);
+float groupHeightAt(vec2 p,float clock){
+  return .86+.29*sin((p.y-7550.)*.019+p.x*.009+clock*.25)+.17*sin((p.y-7550.)*.067-p.x*.004-clock*.28);
 }
-float swashTongues(vec2 p){
+float swashTonguesAt(vec2 p,float clock){
   float z=p.y-7550.;
-  return .85+.22*sin(z*.43+1.6*sin(z*.067)+time*.30)+.14*sin(z*.91-p.x*.17+time*.47);
+  return .85+.22*sin(z*.43+1.6*sin(z*.067)+clock*.30)+.14*sin(z*.91-p.x*.17+clock*.47);
 }
+float breakerPhase(vec2 p){return breakerPhaseAt(p,time);}
+float groupHeight(vec2 p){return groupHeightAt(p,time);}
+float swashTongues(vec2 p){return swashTonguesAt(p,time);}
 `;
 const skySample=`
 vec3 skyColor(vec3 ray){
@@ -601,22 +604,22 @@ void main(){
   result=vec4(aerial(color,delta),1.);
 }`;
 const oceanSurface=wave+`
-void addWave(inout vec3 s,vec4 component,float distanceToEye,vec2 p){
+void addWave(inout vec3 s,vec4 component,float distanceToEye,vec2 p,float clock){
   vec2 k=component.yz;
   float amplitude=component.x*(1.-smoothstep(21.,64.,distanceToEye*length(k)));
-  float a=dot(k,p)+component.w*time;
+  float a=dot(k,p)+component.w*clock;
   float sn=sin(a),cs=cos(a);
   s+=amplitude*vec3(sn-.09*(1.-2.*sn*sn),k*cs*(1.+.36*sn));
 }
-vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop,out vec3 shoreDynamics){
+vec3 surfaceAtTime(vec2 p,float dist,float depth,float clock,out float waveTop,out vec3 shoreDynamics){
   vec3 waves=vec3(0.);waveTop=0.;shoreDynamics=vec3(0.,1.,.85);
   if(dist<900.&&depth>${shore.wetEdge}){
     // Advect the spectrum and transform its slope by the warp Jacobian.
-    float a1=p.y*.024+p.x*.006+time*.21;
-    float a2=p.y*.053-p.x*.009-time*.29;
-    float a3=p.x*.021+p.y*.013-time*.17;
+    float a1=p.y*.024+p.x*.006+clock*.21;
+    float a2=p.y*.053-p.x*.009-clock*.29;
+    float a3=p.x*.021+p.y*.013-clock*.17;
     vec2 wp=p+vec2(7.8*sin(a1)+3.7*sin(a2),5.3*cos(a3));
-    ${spectrum.map(v=>'addWave(waves,vec4('+v.join(',')+'),dist,wp);').join('\n    ')}
+    ${spectrum.map(v=>'addWave(waves,vec4('+v.join(',')+'),dist,wp,clock);').join('\n    ')}
     vec2 flow=7.8*cos(a1)*vec2(.006,.024)+3.7*cos(a2)*vec2(-.009,.053);
     waves.yz+=waves.y*flow-waves.z*5.3*sin(a3)*vec2(.021,.013);
     float shoal=1.-smoothstep(5.,32.,depth);
@@ -627,8 +630,8 @@ vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop,out vec3 shoreDyn
     // so interpolation preserves the actual wave while removing per-pixel
     // trigonometric evaluation of several world-scale modulation fields.
     if(shoal>0.&&dist<900.){
-      shoreDynamics.x=breakerPhase(p);shoreDynamics.y=groupHeight(p);
-      if(depth<5.)shoreDynamics.z=swashTongues(p);
+      shoreDynamics.x=breakerPhaseAt(p,clock);shoreDynamics.y=groupHeightAt(p,clock);
+      if(depth<5.)shoreDynamics.z=swashTonguesAt(p,clock);
     }
     // The shallow breaker envelope is identically zero in deep water and
     // beyond its detail radius; do not compute costly slope terms there.
@@ -639,9 +642,9 @@ vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop,out vec3 shoreDyn
       float z=p.y-7550.;
       group=shoreDynamics.y;
       float envelope=2.04*shoal*(1.-smoothstep(165.,390.,dist));
-      float wobble=.38*cos(z*.112+p.x*.014-time*.41);
-      vec2 direction=vec2(.147+.014*wobble,(abs(z)<1000.?-.00011172*z:0.)+.79*.039*cos(z*.039+time*.27)+.65*.016*cos(z*.016-time*.24)+.112*wobble);
-      vec2 groupSlope=.29*cos(z*.019+p.x*.009+time*.25)*vec2(.009,.019)+.17*cos(z*.067-p.x*.004-time*.28)*vec2(-.004,.067);
+      float wobble=.38*cos(z*.112+p.x*.014-clock*.41);
+      vec2 direction=vec2(.147+.014*wobble,(abs(z)<1000.?-.00011172*z:0.)+.79*.039*cos(z*.039+clock*.27)+.65*.016*cos(z*.016-clock*.24)+.112*wobble);
+      vec2 groupSlope=.29*cos(z*.019+p.x*.009+clock*.25)*vec2(.009,.019)+.17*cos(z*.067-p.x*.004-clock*.28)*vec2(-.004,.067);
       sea+=envelope*vec3(group*a,group*direction*grad+a*groupSlope);
     }
     sea*=${waveScale}*smoothstep(0.,3.2,depth);
@@ -664,20 +667,163 @@ vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop,out vec3 shoreDyn
     waveTop=waves.x;return sea;
   }
   return vec3(0.);
+}
+vec3 surfaceAt(vec2 p,float dist,float depth,out float waveTop,out vec3 shoreDynamics){
+  return surfaceAtTime(p,dist,depth,time,waveTop,shoreDynamics);
 }`;
-export const seaVS=precision+projection+grid+oceanSurface+`
+// Selected shoaling crests grow a separate 3D sheet. Root x and phase
+// come from the exact existing breaker, not an independently moving wave.
+const plungeGeometry=`
+uniform float plungeEnabled,plungeSpan;
+uniform int plungeCrests;
+const float TURN=6.28318530718,PEAK=1.3726;
+float crestIndex(vec2 p,float clock){return floor((breakerPhaseAt(p,clock)-PEAK)/TURN+.5);}
+float crestRoot(vec2 guess,float id,float clock){
+  float x=guess.x+(id*TURN+PEAK-breakerPhaseAt(guess,clock))/.147;
+  for(int k=0;k<2;k++){
+    float z=guess.y-7550.;
+    float slope=.147+.00532*cos(z*.112+x*.014-clock*.41);
+    x+=(id*TURN+PEAK-breakerPhaseAt(vec2(x,guess.y),clock))/slope;
+  }
+  return x;
+}
+// x=root attachment, y=height at that root, z=radius, w=activation.
+// The radius and opening grow with shoaling, then decay at impact.
+vec4 plungeState(vec2 guess,float id,float clock,out float age,out float rootHeight){
+  age=0.;rootHeight=0.;
+  float band=crestIndex(camera.xz,time);
+  float zFade=1.-smoothstep(.40,.50,abs(guess.y-floor(camera.z/2.)*2.)/plungeSpan);
+  if(zFade<.001||abs(id-band)>float(plungeCrests/2))return vec4(guess.x,0.,0.,0.);
+  float crest=crestRoot(guess,id,clock);
+  vec2 p=vec2(crest,guess.y);
+  float depth=-heightAt(p);
+  if(depth<2.55||depth>11.2||-heightAt(vec2(crest-14.,p.y))<.8)return vec4(crest+6.0,0.,0.,0.);
+  float group=groupHeightAt(p,clock);
+  float bankSlope=(heightAt(p-vec2(8.,0.))-heightAt(p+vec2(8.,0.)))/16.;
+  // Stable along-crest packets leave gaps and peel progressively along
+  // the crest. No endless, perfectly simultaneous wall of water.
+  float peel=.57+.28*sin(p.y*.056+id*1.71+clock*.14)+.19*sin(p.y*.133-id*.87-clock*.10);
+  float plungeActive=smoothstep(2.55,3.45,depth)*(1.-smoothstep(7.9,11.2,depth));
+  plungeActive*=smoothstep(.022,.072,bankSlope)*smoothstep(.55,.85,group)*smoothstep(.20,.54,peel);
+  float rootX=crest+6.0;
+  if(plungeActive<.005)return vec4(rootX,0.,0.,0.);
+  vec2 root=vec2(rootX,p.y);
+  float rootDepth=-heightAt(root),top;vec3 dynamics;
+  rootHeight=surfaceAtTime(root,length(root-camera.xz),rootDepth,clock,top,dynamics).x;
+  vec2 crown=vec2(crest+.65,p.y);
+  float crownHeight=surfaceAtTime(crown,length(crown-camera.xz),-heightAt(crown),clock,top,dynamics).x;
+  plungeActive*=smoothstep(.75,2.2,crownHeight);
+  plungeActive*=(1.-smoothstep(115.,158.,length(root-camera.xz)))*zFade;
+  age=1.-smoothstep(3.05,8.8,depth);
+  float radius=clamp(crownHeight*.68,.75,3.55)*smoothstep(.12,.84,plungeActive);
+  return vec4(rootX,crownHeight,radius,plungeActive);
+}
+// The backface replaces the entire old crest. Its smooth slope starts
+// at the actual seaward surface and joins the analytical curled crown.
+float backHeight(vec4 st,float rootHeight,float q){
+  float u=clamp(q/5.35,0.,1.);
+  float a=(2.*u*u*u-3.*u*u+1.),b=u*u*u-2.*u*u+u;
+  float c=(-2.*u*u*u+3.*u*u),d=u*u*u-u*u;
+  return a*rootHeight+b*1.45+c*st.y+d*2.30;
+}
+vec3 plungePoint(vec4 st,float age,float rootHeight,float z,float v,float clock){
+  if(v<.39){
+    float q=v/.39*5.35;
+    return vec3(st.x-q,backHeight(st,rootHeight,q)+.070*smoothstep(0.,.35,q),z);
+  }
+  float a0=.72,a1=mix(2.48,4.35,smoothstep(.10,.82,age));
+  a1+=.115*sin(z*.72-clock*1.1)+.055*sin(z*1.91+clock*.73);
+  float roll=smoothstep(.93,1.,v)*3.14159265;
+  float u=clamp((v-.39)/.54,0.,1.),a=mix(a0,a1,u);
+  float q=5.35+st.z*(cos(a0)-cos(a))+.14*sin(roll);
+  float y=st.y+.070+st.z*.60*(sin(a)-sin(a0))-.34*st.z*smoothstep(.88,1.,age)*u*u*u;
+  y+=(.22*sin(z*.73-clock*1.2)+.09*sin(z*2.21+clock*.6))*smoothstep(.62,1.,u)-.14*(1.-cos(roll));
+  return vec3(st.x-q,y,z);
+}
+// The bore remains underneath the ENTIRE added strip. A smooth
+// depression starts behind the crest, never cuts a separate white wall,
+// and rejoins the existing spectrum well past the lip.
+float plungeBore(vec2 p,float h,vec4 st,float rootHeight){
+  float q=st.x-p.x;
+  if(q<=0.)return h;
+  float strength=smoothstep(.20,.45,st.w);
+  float mask=strength*(1.-smoothstep(5.35+st.z*2.+1.,5.35+st.z*2.+11.,q));
+  float lower=max(-1.5,st.y-st.z*1.95-.35);
+  float shape=q<5.35?backHeight(st,rootHeight,q)-.36*smoothstep(0.,1.,q):
+    mix(st.y-.36,lower,smoothstep(5.35,5.35+st.z*1.45+.75,q));
+  return mix(h,min(h,shape),mask);
+}
+
+`;
+export const seaVS=precision+projection+grid+oceanSurface+plungeGeometry+`
 out vec3 position;
 out float depth;
 out vec2 waveSlope;
 out float waveTop;
 out vec3 shoreDynamics;
+out float boreMask;
+out vec2 sheet;
+out vec3 rolledNormal;
 void main(){
+  boreMask=0.;sheet=vec2(0.);rolledNormal=vec3(0.,1.,0.);
   vec2 p=gridPoint(camera.xz);
   float dist=distance(p,camera.xz);
   depth=dist<920.?-heightAt(p):70.;
   vec3 sea=surfaceAt(p,dist,depth,waveTop,shoreDynamics);
   waveSlope=-sea.yz;
   position=vec3(p.x,sea.x,p.y);
+  // A SINGLE connected parametric sea mesh. The crest neighbourhood
+  // folds horizontally into a curved lip, then returns below it to the
+  // moving trough. At either endpoint it exactly equals the old spectrum.
+  // No separately layered curtain, no duplicate faces or z-fighting.
+  if(plungeEnabled>.5&&dist<100.&&depth>1.2&&depth<12.5&&p.x>25500.){
+    float rel=mod(shoreDynamics.x-PEAK+3.14159265,TURN)-3.14159265;
+    if(rel<.97&&rel> -2.88){
+      float age,rootHeight;
+      vec4 st=plungeState(p,crestIndex(p,time),time,age,rootHeight);
+      float q=st.x-p.x;
+      const float lipStation=12.0,endStation=20.0;
+      float strength=smoothstep(.36,.80,st.w)*(1.-smoothstep(75.,100.,dist));
+      if(strength>.001&&q>0.&&q<endStation){
+        vec3 warped,pathDerivative;
+        if(q<=lipStation){
+          float v=q/lipStation;
+          warped=plungePoint(st,age,rootHeight,p.y,v,time);
+          float a=max(0.,v-.012),b=min(1.,v+.012);
+          pathDerivative=(plungePoint(st,age,rootHeight,p.y,b,time)-plungePoint(st,age,rootHeight,p.y,a,time))/max(.001,(b-a)*lipStation);
+          sheet=vec2(v,strength);
+        }else{
+          float u=(q-lipStation)/(endStation-lipStation),w=1.-u;
+          vec3 a=plungePoint(st,age,rootHeight,p.y,1.,time);
+          vec2 endpoint=vec2(st.x-endStation,p.y);
+          float top;vec3 dyn;
+          float endY=surfaceAt(endpoint,length(endpoint-camera.xz),-heightAt(endpoint),top,dyn).x;
+          vec3 d=vec3(endpoint.x,endY,p.y);
+          vec3 b=a+vec3(st.z*.60,-st.z*1.05,0.);
+          vec3 c=d+vec3(3.,-.60,0.);
+          warped=w*w*w*a+3.*w*w*u*b+3.*w*u*u*c+u*u*u*d;
+          pathDerivative=(3.*w*w*(b-a)+6.*w*u*(c-b)+3.*u*u*(d-c))/(endStation-lipStation);
+          sheet=vec2(1.+u,strength*(1.-smoothstep(.68,1.,u)));
+        }
+        // Blending the entire parameterization keeps modest/nonbreaking
+        // waves smooth. Physical beach/terrain remain unchanged.
+        position=mix(position,warped,strength);
+        // Smooth analytical tangents of the same curve. Interpolate these
+        // normals across the mesh instead of triangle-flat dFdx planes.
+        float z=p.y-7550.;
+        float wobble=.38*cos(z*.112+p.x*.014-time*.41);
+        float slopeX=.147+.014*wobble;
+        float slopeZ=(abs(z)<1000.?-.00011172*z:0.)+.79*.039*cos(z*.039+time*.27)+.65*.016*cos(z*.016-time*.24)+.112*wobble;
+        float dxDz=-slopeZ/slopeX;
+        vec3 tangent=mix(vec3(-1.,-sea.y,0.),pathDerivative,strength);
+        vec3 crossCrest=mix(vec3(0.,sea.z,1.),vec3(dxDz,clamp(sea.z+sea.y*dxDz,-1.5,1.5),1.),strength);
+        rolledNormal=normalize(cross(tangent,crossCrest));
+        depth=-heightAt(position.xz);
+        position.y=max(position.y,-depth+.075);
+        boreMask=sheet.y;
+      }
+    }
+  }
   gl_Position=project(position);
 }`;
 export const seaFS=precision+projection+skySample+wave+`
@@ -686,8 +832,12 @@ in float depth;
 in vec2 waveSlope;
 in float waveTop;
 in vec3 shoreDynamics;
+in float boreMask;
+in vec2 sheet;
+in vec3 rolledNormal;
 out vec4 result;
 void main(){
+  bool isSheet=sheet.y>.001;
   vec2 p=position.xz;
   vec3 delta=position-camera;
   vec3 view=normalize(-delta);
@@ -703,9 +853,10 @@ void main(){
   }
   // Coherent long wind fronts with two independently advected local
   // capillary scales. Mips quiet both scales beyond their pixel footprints.
-  vec3 pattern=texture(mats,vec3(p*.039+vec2(.043,.003)*time,3.)).rgb;
+  vec2 foamUV=isSheet?vec2(p.y*.13+.045*sin(sheet.x*15.),sheet.x*2.4-time*.73):p*.039+vec2(.043,.003)*time;
+  vec3 pattern=texture(mats,vec3(foamUV,3.)).rgb;
   vec3 detail=pattern;
-  if(renderQuality>.45&&closeup>.002)detail=texture(mats,vec3(vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y)*.24+vec2(.033,-.056)*time,3.)).rgb;
+  if(renderQuality>.45&&closeup>.002)detail=texture(mats,vec3(isSheet?foamUV*vec2(2.2,1.55)+vec2(.01*time,-.07*time):vec2(.8*p.x+.6*p.y,-.6*p.x+.8*p.y)*.24+vec2(.033,-.056)*time,3.)).rgb;
   float swellA=pattern.r;
   float swellB=detail.r;
   float whitecaps=texture(mats,vec3(p*vec2(.0032,.0063)+vec2(.004,-.002)*time,3.)).r;
@@ -716,6 +867,12 @@ void main(){
   vec2 slope=waveSlope+vec2(.09*(swellA-.38),.10*(swellB-.38))*closeup;
   slope+=.42*ripple*closeup+.23*chop*(1.-smoothstep(1000.,6400.,dist));
   vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+  if(boreMask>.002||isSheet){
+    vec3 geom=normalize(rolledNormal);
+    if(isSheet){if(dot(geom,view)<0.)geom=-geom;}else if(geom.y<0.)geom=-geom;
+    geom=normalize(geom+vec3(.12*ripple.x,0.,.12*ripple.y));
+    normal=normalize(mix(normal,geom,smoothstep(.0,.45,max(boreMask,sheet.y))));
+  }
   float facing=max(0.,dot(view,normal));
   // Schlick water/air dielectric F0=0.020, with a grazing-angle reflection
   // and depth/view-dependent transmission calculated in linear radiance.
@@ -761,7 +918,7 @@ void main(){
   if(dist<3000.)skyLight=mix(skyLight,skyColor(reflectionDir),1.-smoothstep(1700.,3000.,dist));
   vec3 skyRadiance=skyLight*skyLight;
   vec3 illumination=max(vec3(.015),ambient+solar*.61);
-  vec3 col=mix(body*illumination,skyRadiance,fresnel);
+  vec3 col=mix(body*illumination,skyRadiance,fresnel*(1.-.68*boreMask)*(isSheet?mix(1.,.66,smoothstep(.34,.81,sheet.x)):1.));
   // Narrow grazing solar highlights and their wider capillary tails.
   vec3 h=normalize(view+sunDir);
   float nDotH=max(0.,dot(normal,h));
@@ -786,6 +943,10 @@ void main(){
   float trail=sin(phase-.83)+.23*sin(phase*2.-.2);
   float tail=smoothstep(.15,.76,swellA*.67+swellB*.51+.09*whitecaps);
   foam+=nearshore*visibility*smoothstep(-.08,.64,trail)*tail*.40*openCrest;
+  // The new free lip carries the bright crest. In the lowered bore,
+  // suppress its duplicated foamy wall but retain broken impact foam.
+  foam*=1.-.96*boreMask;
+  foam+=boreMask*smoothstep(.25,.70,swellA*.7+swellB*.35)*.22;
   // Irregular swash follows actual water depth and the receding packet.
   // Narrow foam fingers reach land at different depths and distances.
   if(floorDepth<5.){
@@ -801,6 +962,18 @@ void main(){
   foam+=smoothstep(1.05,2.12,waveTop+.55*(swellA-.32))*smoothstep(.34,.75,patches)*lace*.67;
   float aerialBand=smoothstep(420.,1300.,dist)*(1.-smoothstep(5200.,11000.,dist));
   foam+=aerialBand*(.27*openSea+.18*(1.-smoothstep(2.,17.,floorDepth))*smoothstep(.27,.75,swellA));
+  if(isSheet){
+    // Same native reflection and transmission as the parent wave.
+    // Only the free lip carries strongly aerated whitewater.
+    float lip=smoothstep(.82,.97,sheet.x)*(1.-smoothstep(1.07,1.36,sheet.x));
+    float froth=smoothstep(.90,.99,sheet.x)*(1.-smoothstep(1.05,1.30,sheet.x));
+    float whitewater=.018+.06*lace+.54*lip+.32*lip*breakup+.30*froth;
+    foam=mix(foam,whitewater,sheet.y);
+    // The returning wall lies underneath the overhanging shoulder.
+    // Approximate self-shadow/refraction rather than a broad grey sky sheen.
+    float under=smoothstep(1.01,1.13,sheet.x)*(1.-smoothstep(1.55,1.91,sheet.x));
+    col*=mix(vec3(1.),vec3(.60,.79,.78),under*sheet.y);
+  }
   vec3 bubbles=vec3(.94,.97,.97)*(.77+.22*breakup+.09*swellB);
   vec3 bubbleRadiance=bubbles*bubbles*illumination;
   // Preserve glossy highlights in foam but don't blow out the entire wave.
@@ -1072,7 +1245,7 @@ void main(){
 // V17: fixed small GPU particle batches (no CPU particle arrays).
 // Slot IDs interleave stream beads, free-flight splashes and impact mist so
 // the same assignments survive adaptive count changes.
-export const sprayVS=precision+projection+oceanSurface+cascades+hydraulic+`
+export const sprayVS=precision+projection+oceanSurface+plungeGeometry+cascades+hydraulic+`
 uniform float pixelScale;
 uniform int seaSide;
 out float opacity;
@@ -1187,6 +1360,43 @@ void main(){
   // after the underlying crest begins to break. Shore splash uses the
   // actual shallow run-up zone, not all sea surface.
   float bornPhase=foamState.x-1.21*t;
+  // A dedicated portion of the existing pool emits from the 3D lip at
+  // launch time, not from the underlying rounded swell.
+  if(plungeEnabled>.5 && !shoreSplash && depth>2.2&&depth<11.8&&abs(mod(bornPhase-PEAK+3.14159265,TURN)-3.14159265)<.68){
+    float clock=time-t,ageOfCrest,rootHeight;
+    vec4 st=plungeState(p,crestIndex(p,clock),clock,ageOfCrest,rootHeight);
+    if(st.w>.18){
+      bool lipMist=mist||seed.x<.16;
+      vec3 lip=plungePoint(st,ageOfCrest,rootHeight,p.y,.84+.125*seed.x,clock);
+      lip.y+=.12;
+      float horizontal=-7.4-4.0*seed.x;
+      bool impact=lipMist&&ageOfCrest>.78;
+      if(impact){
+        lip.x-=1.1+seed.x*1.7;
+        float dep=-heightAt(lip.xz),ww;vec3 dyn;
+        lip.y=plungeBore(lip.xz,surfaceAtTime(lip.xz,d,dep,clock,ww,dyn).x,st,rootHeight)+.16;
+      }
+      float lift=impact?2.6+2.4*seed.x:lipMist?1.8+2.6*seed.x:1.0+2.2*seed.x;
+      vec3 wpos=lip+vec3(horizontal*t,lift*t-(lipMist?1.6:4.905)*t*t,(seed.x-.5)*3.2*t);
+      // After impingement the existing swash and residual surface foam
+      // take over, rather than leave droplets penetrating the surface.
+      float seaDepth=-heightAt(wpos.xz),ct;vec3 sh;
+      float under=surfaceAt(wpos.xz,d,seaDepth,ct,sh).x;
+      float currentLife,currentRoot;
+      vec4 currentState=plungeState(wpos.xz,crestIndex(wpos.xz,time),time,currentLife,currentRoot);
+      if(currentState.w>.005)under=plungeBore(wpos.xz,under,currentState,currentRoot);
+      if(wpos.y<max(-seaDepth+.06,under))return;
+      gl_Position=project(wpos);
+      if(gl_Position.w<.15){gl_Position=vec4(2.,2.,2.,1.);return;}
+      float radius=lipMist?mix(.15,impact?.64:.45,seed.x):mix(.022,.095,seed.x*seed.x);
+      float pixels=radius*pixelScale/max(.6,gl_Position.w);
+      gl_PointSize=clamp(pixels*(lipMist?1.:2.1),1.,lipMist?16.:5.);
+      opacity=st.w*(lipMist?.30:.89)*smoothstep(0.,.08,age)*(1.-smoothstep(.62,1.,age))*(1.-smoothstep(37.,52.,d))*clamp(pixels,.25,1.);
+      particleStyle=lipMist?1.:.48;
+      particleLight=aerial(vec3(.94,.98,1.)*sqrt(ambient+solar*.70),wpos-camera);
+      return;
+    }
+  }
   float crestPulse=smoothstep(.17,.86,sin(bornPhase))*smoothstep(.37,1.75,surface.x)*(.39+.61*foamState.y);
   float wash=(1.-smoothstep(.8,5.,depth))*smoothstep(-.10,.87,sin(bornPhase+.27));
   float force=shoreSplash?wash:crestPulse;
@@ -1219,7 +1429,8 @@ out vec4 result;
 void main(){
   vec2 pos=gl_PointCoord*2.-1.;
   float mist=smoothstep(.65,1.,particleStyle);
-  pos.x*=mix(1.25,1.,mist);
+  float streak=smoothstep(.43,.47,particleStyle)*(1.-smoothstep(.53,.62,particleStyle));
+  pos.x*=mix(1.25,1.,mist)+1.05*streak;
   float radius=dot(pos,pos);
   float shape=1.-smoothstep(mix(.11,0.,mist),1.,radius);
   float highlight=(1.-smoothstep(.04,.46,dot(pos-vec2(-.20,.23),pos-vec2(-.20,.23))))*(1.-mist);

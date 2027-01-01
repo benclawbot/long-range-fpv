@@ -19,5 +19,31 @@ for(const [name,z,offset,agl,yaw,pitch] of [['shore-low',7550,9,2.1,180,-2],['sh
  let lo=24000,hi=32764;for(let j=0;j<25;j++){const x=(lo+hi)*.5;if(world.ground(x,z)<0)hi=x;else lo=x;}
  specs.push([name,{x:hi+offset,z,agl,yaw,pitch,bank:0,speed:0}]);
 }
-const filter=process.env.SCENES?.split(',');const poses=process.env.POSES?JSON.parse(fs.readFileSync(process.env.POSES)).stats:[];let stats=[];for(const [name,site] of specs){if(filter&&!filter.includes(name))continue;let d=new world.Drone(site,'Acro'),v=d.view(opt,width/height);const match=poses.find(p=>p.name===name);if(match){v.pos=match.pos;v.agl=v.pos[1]-world.ground(v.pos[0],v.pos[2]);if(v.agl<1)throw new Error('Fixed comparison camera covered by updated terrain: '+name);}render(v,+(process.env.TIME||4.3),opt,scale);rec('qaDamageShot',[name]);let at=commands.length;const repeats=Math.max(1,+(process.env.SAMPLES||1)),moving=process.env.MOTION==='1',origin=[...v.pos],agl=v.agl;for(let j=0;j<repeats;j++){if(moving){v.pos=[origin[0]+j*.7,0,origin[2]-j*2.1];v.pos[1]=world.ground(v.pos[0],v.pos[2])+agl;}rec('qaDamageStart',[stats.length*100+j,false,name,0]);render(v,+(process.env.TIME||4.3)+.016+j*(moving?.1:.016),opt,scale);rec('qaDamageEnd',[stats.length*100+j,false,name,0]);if(moving&&j%4===0)rec('qaDamageShot',[name+'-motion-'+j]);}const c=commands.slice(at),tri=c.filter(x=>x[0].startsWith('draw')).reduce((p,x)=>p+((x[1]===4?Math.floor(x[0].startsWith('drawElements')?x[2]/3:x[3]/3):0)*(x[0].endsWith('Instanced')?x.at(-1):1)),0);stats.push({name,pos:v.pos,agl:v.agl,draws:c.filter(x=>x[0].startsWith('draw')).length/repeats,triangles:tri/repeats});console.log(name,stats.at(-1))}
+// Matched views, with external cameras above the original collision
+// envelope. The debug cavity view is explicitly not a playable pose.
+const {waveHeight}=await import(pathToFileURL(path.join(root,'ocean.js')));
+const tm=+(process.env.TIME||4.5);
+for(const [name,x,z,alt,tx,tz,ty] of [
+ ['crest-oblique',27952,7470,2.1,27968,7478,3.4],
+ ['crest-side',27951,7458,2.4,27968,7478,3.5],
+ ['crest-front',27952,7478,2.6,27968,7478,3.5],
+ ['crest2-oblique',28001,7923,2.2,28018,7937,3.6],
+ ['crest2-side',28005,7910,3.0,28018,7937,3.4],
+ ['barrel-aerial',27939,7555,18,27961,7586,3.5],
+ ['barrel-debug',28018.75,7937,1.84,28018.10,7960,2.1]
+]){
+ const depth=-world.ground(x,z),floor=Math.max(1.55,waveHeight(x,z,tm,depth)+1.05);
+ const agl=name==='barrel-debug'?alt:Math.max(alt,floor+.35);
+ const yaw=Math.atan2(tx-x,-(tz-z))*180/Math.PI,pitch=Math.atan2(ty-agl,Math.hypot(tx-x,tz-z))*180/Math.PI;
+ specs.push([name,{x,z,agl,yaw,pitch,bank:0,speed:0}]);
+ console.log(name,'camera clearance above unchanged collision',agl-floor);
+}
+// Numerically selected peel-end perspectives, clear of both old and
+// rendered water at the launch position.
+for(const [name,x,z,agl,yaw,pitch] of [
+ ['peel-end1',28014.06359762425,7970,1.9,30.963756532,4.107992133],
+ ['peel-end2',28019.400066221737,7979,1.9,30.963756532,3.319493256],
+ ['peel-end3',27951.147087586385,7520,1.9,30.963756532,3.573772541]
+])specs.push([name,{x,z,agl,yaw,pitch,bank:0,speed:0}]);
+const filter=process.env.SCENES?.split(',');const poses=process.env.POSES?JSON.parse(fs.readFileSync(process.env.POSES)).stats:[];let stats=[];for(const [name,site] of specs){if(filter&&!filter.includes(name))continue;let d=new world.Drone(site,'Acro'),v=d.view(opt,width/height);const match=poses.find(p=>p.name===name);if(match){v.pos=match.pos;v.agl=v.pos[1]-world.ground(v.pos[0],v.pos[2]);if(v.agl<1)throw new Error('Fixed comparison camera covered by updated terrain: '+name);}render(v,+(process.env.TIME||4.3),opt,scale);rec('qaDamageShot',[name]);if(process.env.TEMPORAL==='1'){for(const t of [tm+.15,tm+.35,tm+.65,tm+1.,tm+2.,600.,3600.]){render(v,t,opt,scale);rec('qaDamageShot',[name+'-t'+t.toFixed(2)]);}}let at=commands.length;const repeats=Math.max(1,+(process.env.SAMPLES||1)),moving=process.env.MOTION==='1',origin=[...v.pos],agl=v.agl;for(let j=0;j<repeats;j++){if(moving){v.pos=[origin[0]+j*.7,0,origin[2]-j*2.1];v.pos[1]=world.ground(v.pos[0],v.pos[2])+agl;}rec('qaDamageStart',[stats.length*100+j,false,name,0]);render(v,+(process.env.TIME||4.3)+.016+j*(moving?.1:.016),opt,scale);rec('qaDamageEnd',[stats.length*100+j,false,name,0]);if(moving&&j%4===0)rec('qaDamageShot',[name+'-motion-'+j]);}const c=commands.slice(at),tri=c.filter(x=>x[0].startsWith('draw')).reduce((p,x)=>p+((x[1]===4?Math.floor(x[0].startsWith('drawElements')?x[2]/3:x[3]/3):0)*(x[0].endsWith('Instanced')?x.at(-1):1)),0);stats.push({name,pos:v.pos,agl:v.agl,draws:c.filter(x=>x[0].startsWith('draw')).length/repeats,triangles:tri/repeats});console.log(name,stats.at(-1))}
 fs.closeSync(fd);fs.writeFileSync(out+'.json',JSON.stringify({commands,width,height,media:path.join(root,'media'),stats}));console.log(commands.length,'commands',Math.round(written/1048576),'MiB');

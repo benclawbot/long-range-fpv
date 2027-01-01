@@ -6,7 +6,7 @@ import {tuner,profileName} from './tuner.js';
 import {controller} from './controller.js?v=15';
 import {audioEngine} from './audio.js';
 import {sites,Drone,clamp,loadWorld,launchHeight,customSite} from './world.js';
-import {webRenderer} from './render.js?v=19';
+import {webRenderer} from './render.js?v=20';
 import {mapView} from './map.js';
 const $=id=>document.getElementById(id);
 const icons={

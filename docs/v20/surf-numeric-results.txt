@@ -1,0 +1,15 @@
+{
+  "tested": 64881,
+  "open": 29591,
+  "detached": 1079,
+  "phaseError": 1.7110808325782045e-9,
+  "rootError": 0,
+  "minimumOpenAirGap": 0.35030187798189405,
+  "minimumTerrainClearance": 2.651825706770276,
+  "phaseChecks": 31657,
+  "curveChecks": 5918,
+  "crossings": 0,
+  "maxEndpoint": 0,
+  "integratedOpen": 5918
+}
+{"lipParticleLaunchChecks":67648,"accepted":66257,"rejected":1391,"minimumAcceptedClearance":0.0005681728679525211}

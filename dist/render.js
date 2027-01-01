@@ -1,7 +1,7 @@
 import {bindRelief,stoneMesh,fields} from './geology.js';
 import {makeForestRenderer} from './forest.js';
 import {assets,materials,clamp,mix,ground} from './world.js';
-import * as shaders from './shaders.js?v=19';
+import * as shaders from './shaders.js?v=20';
 import {fallProfileWidth,fallProfileHeight,fallProfileBase64} from './falls-data.js';
 
 export function daylight(hour){
@@ -174,6 +174,8 @@ export function webRenderer(gl,low){
     else if(opt.quality!=='Adaptive'||scale>.77)compact=false;
     else if(scale<.65)compact=true;
     const {pos,f,r,u,tx,ty}=view;
+    const coastHeight=pos[1]<65&&pos[0]>25500?ground(pos[0],pos[2]):1000;
+    const plungeEnabled=coastHeight<25&&coastHeight> -32;
     updateRelief(pos[0],pos[2],ground);
     const lighting=daylight(opt.hour);
     const basis=[...r,...u,...f];
@@ -203,6 +205,9 @@ export function webRenderer(gl,low){
       if(l.lens)gl.uniform2f(l.lens,tx,ty);
       if(l.basis)gl.uniformMatrix3fv(l.basis,false,basis);
       if(l.time)gl.uniform1f(l.time,time);
+      if(l.plungeEnabled)gl.uniform1f(l.plungeEnabled,plungeEnabled?1:0);
+      if(l.plungeCrests)gl.uniform1i(l.plungeCrests,compact?3:5);
+      if(l.plungeSpan)gl.uniform1f(l.plungeSpan,compact?100:132);
       if(l.renderQuality)gl.uniform1f(l.renderQuality,opt.quality==='Performance'||low?0:scale);
       if(l.nearScansReady)gl.uniform1f(l.nearScansReady,sharpScans&&opt.quality!=='Performance'?1:0);
       if(l.strength)gl.uniform1f(l.strength,clamp(view.speed/49,0,1.36)*opt.blur);

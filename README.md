@@ -22,6 +22,12 @@ These are actual frames from the game's renderer, captured offscreen with the HU
 
 Seven coordinated scenery upgrades: offline hydraulic, thermal and wind erosion; a photographic sky with coherently calibrated daylight and atmospheric depth; strata and slope-aware multiscale materials; ecologically placed, instanced forests with aerial canopy levels; depth-aware coast, water and waterfalls; directional edge antialiasing and restrained speed optics. The original coastline, launch grounds, waterfall routes, flight model, sound and controller settings are preserved. [Matched before/after engine screenshots and regression report](docs/v12/README.md).
 
+## V20 · Plunging surf crests and lip spray
+
+Selected depth- and slope-qualified nearshore crests now overturn via a single connected, horizontally displaced ocean mesh, with a curved lip and a smooth lower return. Foam gathers at the actual lip and impact transition; ballistic spray originates from the moving crease rather than random surface points. Deep ocean and shoreline swash are retained. This is a bounded visual approximation inspired by real-time breaking-wave research, not a full fluid or surf-collision solver. Original flight controls and conservative sea clearance are unchanged.
+
+[Research, before/after and temporal evidence](docs/v20/surf-plunging-waves.md).
+
 ## V19 · Hydraulic waterfall direction and terrain material continuity
 
 Four cascades now use a terrain-derived, gravity-driven baked hydraulic profile, with monotonically descending water levels and a shared travel-time coordinate controlling the sheet, droplets and CPU fallback animation. Fixed the old time-dependent phase reversal and local uphill terrain-following. [Waterfall research, tests and evidence](docs/v19/waterfall-hydraulics.md), [matched views](docs/v19/waterfall-before-after.jpg), [temporal frames](docs/v19/waterfall-temporal.jpg).
