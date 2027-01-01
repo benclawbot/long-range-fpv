@@ -1,7 +1,8 @@
 import {bindRelief,stoneMesh,fields} from './geology.js';
 import {makeForestRenderer} from './forest.js';
 import {assets,materials,clamp,mix,ground} from './world.js';
-import * as shaders from './shaders.js?v=18';
+import * as shaders from './shaders.js?v=19';
+import {fallProfileWidth,fallProfileHeight,fallProfileBase64} from './falls-data.js';
 
 export function daylight(hour){
   const t=(hour-6)*Math.PI/12;
@@ -85,6 +86,11 @@ export function webRenderer(gl,low){
   if(sharpScans){gl.texStorage3D(array,11,gl.RGBA8,1024,1024,3);['near-rock','near-moss','near-snow'].forEach((k,i)=>gl.texSubImage3D(array,0,0,0,i,1024,1024,1,gl.RGBA,gl.UNSIGNED_BYTE,assets[k]));}
   else {gl.texStorage3D(array,1,gl.RGBA8,1,1,3);gl.texSubImage3D(array,0,0,0,0,1,1,3,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(12).fill(128));}
   gl.generateMipmap(array);
+  // One 100 KiB immutable texture, generated offline from terrain and
+  // relief, used by both the water surface and its attached droplets.
+  texture('fallProfile',target,false);
+  const profile=Uint8Array.from(atob(fallProfileBase64),x=>x.charCodeAt(0));
+  gl.texImage2D(target,0,gl.RGBA8,fallProfileWidth,fallProfileHeight,0,gl.RGBA,gl.UNSIGNED_BYTE,profile);
   const updateRelief=bindRelief(gl,texture,units);
   const shadowSize=low?768:1280;
   const shadowDepth=texture('shadeMap',target,false);
@@ -221,7 +227,7 @@ export function webRenderer(gl,low){
           // Conservative sphere encloses the terrain-following cascade.
           const radius=run*1.7+30;
           if(forward< -radius||Math.abs(across)>Math.max(0,forward)*tx+radius*(1+tx)||Math.abs(vertical)>Math.max(0,forward)*ty+radius*(1+ty))continue;
-          const rows=lateral>700?48:low?140:220;
+          const rows=lateral>700?96:low?140:220;
           gl.uniform1i(l.fallId,i);gl.uniform1i(l.fallRows,rows);
           gl.drawArrays(gl.TRIANGLES,0,rows*24*6);
         }

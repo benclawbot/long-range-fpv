@@ -1,0 +1,68 @@
+[
+  {
+    "i": 0,
+    "impact": false,
+    "trial": "summit",
+    "block": 0,
+    "ms": 111.68494399998963,
+    "draws": 11,
+    "triangles": 264706,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 1,
+    "impact": false,
+    "trial": "summit",
+    "block": 0,
+    "ms": 106.68468900001926,
+    "draws": 11,
+    "triangles": 264706,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 100,
+    "impact": false,
+    "trial": "shore-low",
+    "block": 0,
+    "ms": 73.81764500001964,
+    "draws": 16,
+    "triangles": 276194,
+    "uploaded": 0,
+    "uniforms": 140
+  },
+  {
+    "i": 101,
+    "impact": false,
+    "trial": "shore-low",
+    "block": 0,
+    "ms": 71.20161699998562,
+    "draws": 16,
+    "triangles": 276194,
+    "uploaded": 0,
+    "uniforms": 140
+  },
+  {
+    "i": 200,
+    "impact": false,
+    "trial": "fall1-pool",
+    "block": 0,
+    "ms": 103.31219200003261,
+    "draws": 17,
+    "triangles": 280346,
+    "uploaded": 0,
+    "uniforms": 137
+  },
+  {
+    "i": 201,
+    "impact": false,
+    "trial": "fall1-pool",
+    "block": 0,
+    "ms": 120.76691499999015,
+    "draws": 17,
+    "triangles": 280346,
+    "uploaded": 0,
+    "uniforms": 137
+  }
+]

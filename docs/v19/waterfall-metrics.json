@@ -1,0 +1,122 @@
+[
+  {
+    "view": "fall0-full",
+    "pixelsChangedAbove5": 7791,
+    "meanAbsRGBMax": 0.7295119598765432,
+    "previousMedianMs": 103.31,
+    "candidateMedianMs": 88.22,
+    "previousDraws": 17,
+    "candidateDraws": 17,
+    "addedTriangles": 4608,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 1
+  },
+  {
+    "view": "fall1-full",
+    "pixelsChangedAbove5": 9860,
+    "meanAbsRGBMax": 0.8164621913580247,
+    "previousMedianMs": 107.19,
+    "candidateMedianMs": 120.45,
+    "previousDraws": 17,
+    "candidateDraws": 17,
+    "addedTriangles": 0,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 1
+  },
+  {
+    "view": "fall2-full",
+    "pixelsChangedAbove5": 7593,
+    "meanAbsRGBMax": 0.584014274691358,
+    "previousMedianMs": 123.91,
+    "candidateMedianMs": 141.81,
+    "previousDraws": 15,
+    "candidateDraws": 15,
+    "addedTriangles": 2304,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 1
+  },
+  {
+    "view": "fall3-full",
+    "pixelsChangedAbove5": 4960,
+    "meanAbsRGBMax": 0.47687114197530867,
+    "previousMedianMs": 114.43,
+    "candidateMedianMs": 128.06,
+    "previousDraws": 12,
+    "candidateDraws": 12,
+    "addedTriangles": 0,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 1
+  },
+  {
+    "view": "fall0-flow",
+    "pixelsChangedAbove5": 69043,
+    "meanAbsRGBMax": 6.90004436728395,
+    "previousMedianMs": 124.55,
+    "candidateMedianMs": 125.01,
+    "previousDraws": 17,
+    "candidateDraws": 17,
+    "addedTriangles": 0,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 3
+  },
+  {
+    "view": "fall1-pool",
+    "pixelsChangedAbove5": 190609,
+    "meanAbsRGBMax": 13.81238811728395,
+    "previousMedianMs": 119.39,
+    "candidateMedianMs": 109.96,
+    "previousDraws": 17,
+    "candidateDraws": 17,
+    "addedTriangles": 0,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 3
+  },
+  {
+    "view": "fall2-aerial",
+    "pixelsChangedAbove5": 10696,
+    "meanAbsRGBMax": 0.9217148919753086,
+    "previousMedianMs": 127.55,
+    "candidateMedianMs": 175.33,
+    "previousDraws": 19,
+    "candidateDraws": 19,
+    "addedTriangles": 4608,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 3
+  },
+  {
+    "view": "fall3-pool",
+    "pixelsChangedAbove5": 114811,
+    "meanAbsRGBMax": 6.550187114197531,
+    "previousMedianMs": 103.89,
+    "candidateMedianMs": 176.41,
+    "previousDraws": 16,
+    "candidateDraws": 16,
+    "addedTriangles": 0,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 3
+  },
+  {
+    "view": "shore-low",
+    "pixelsChangedAbove5": 212,
+    "meanAbsRGBMax": 0.008869598765432099,
+    "previousMedianMs": 101.33,
+    "candidateMedianMs": 113.74,
+    "previousDraws": 16,
+    "candidateDraws": 16,
+    "addedTriangles": 2304,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 3
+  },
+  {
+    "view": "shore-aerial",
+    "pixelsChangedAbove5": 0,
+    "meanAbsRGBMax": 0.0,
+    "previousMedianMs": 106.59,
+    "candidateMedianMs": 117.28,
+    "previousDraws": 13,
+    "candidateDraws": 13,
+    "addedTriangles": 0,
+    "sampleCountBefore": 3,
+    "sampleCountAfter": 3
+  }
+]

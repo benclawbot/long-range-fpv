@@ -227,6 +227,37 @@ vec2 fallSide(int id){return vec2(lips[id].w,-lips[id].z);}
 vec2 fallPath(float along,float Across,int id){return lips[id].xy+lips[id].zw*along+fallSide(id)*(Across-fallDrift(along,id));}
 
 `;
+// Baked hydraulic path sampled in the same coordinate by the sheet and
+// all attached droplets. RG are 1/32m heights; BA are 1/1024s travel times.
+const hydraulic=`
+uniform sampler2D fallProfile;
+float hydraulicWidth(float along,int id){
+  return fallWidth(along,id)*(.88+.105*sin(along*.271)+.065*sin(along*1.13)+.045*sin(along*2.47));
+}
+vec2 hydraulicPath(float along,float lane,int id){return fallPath(along,lane*hydraulicWidth(along,id),id);}
+vec2 hydraulicTexel(int row,int lane,int id){
+  vec4 q=texelFetch(fallProfile,ivec2(lane,id*257+row),0)*255.;
+  return vec2(dot(q.rg,vec2(256.,1.))/32.-128.,dot(q.ba,vec2(256.,1.))/1024.);
+}
+vec2 hydraulicSample(float t,float lane,int id){
+  vec2 grid=clamp(vec2((lane*.5+.5)*24.,t*256.),vec2(0.),vec2(24.,256.));
+  ivec2 p=ivec2(floor(grid)),n=min(p+1,ivec2(24,256));
+  vec2 a=fract(grid);
+  return mix(mix(hydraulicTexel(p.y,p.x,id),hydraulicTexel(p.y,n.x,id),a.x),
+             mix(hydraulicTexel(n.y,p.x,id),hydraulicTexel(n.y,n.x,id),a.x),a.y);
+}
+// Invert monotone travel time; attached droplets follow the same sequence
+// of gravity-descending nodes as the surface (no independent animation).
+float hydraulicStation(float elapsed,int lane,int id){
+  int lo=0,hi=256;
+  for(int i=0;i<8;i++){
+    int mid=(lo+hi)/2;
+    if(hydraulicTexel(mid,lane,id).y<elapsed)lo=mid;else hi=mid;
+  }
+  float a=hydraulicTexel(lo,lane,id).y,b=hydraulicTexel(hi,lane,id).y;
+  return (float(lo)+clamp((elapsed-a)/max(.00001,b-a),0.,1.))/256.;
+}
+`;
 const wave=`
 float breakerPhase(vec2 p){
   float z=p.y-7550.;
@@ -342,111 +373,126 @@ void main(){
   vec3 color=base;
   float green=greenMask,ice=snowMask;
   float highFreq=.44;
-  // Persist the same lithological/vegetation choices through the macro and
-  // near layers. No screen coordinates, random frame seed or hard LOD switch.
-  float strataMix=0.,darkMix=0.,dryGrassMix=0.,leafMix=0.,forestMix=0.,snowMix=0.,beachMix=0.;
-  // Large-scale lithological units remain fixed in world space. Their folded
-  // bedding is exposed by cliff normals rather than drawn across the grass.
-  // Two CC0 aerial scans drive contiguous mineral/soil domains at different
-  // physical scales; their variations are not warped with perspective.
+  // V19. Material boundaries are climatic and geological, not giant
+  // projections of the scan itself. All controlling coordinates are fixed
+  // in world metres; scan samples furnish relative stone/soil detail below.
   if(d<11000.){
-    float district=sampleMat(turn*.00064+vec2(.237,.713),8.).g;
-    float regolith=sampleMat(anchor.xz*.0022+vec2(.52,.17),13.).g;
-    float meadowPatch=sampleMat(turn*.0037+vec2(.71,.28),9.).g;
-    float shelf=smoothstep(.55,.92,n.y)*smoothstep(32.,185.,position.y);
-    float facies=smoothstep(.25,.55,district);
-    float broad=sin(anchor.x*.0071+anchor.z*.0049+1.9*sin(anchor.z*.0037));
-    float cross=cos(anchor.x*.0137-anchor.z*.0091+2.2*sin(anchor.x*.0026));
-    float terrainPatch=.56*regolith+.44*district+.12*broad+.085*cross;
-    float lush=.70*meadowPatch+.30*district-.10*broad;
-    strataMix=smoothstep(.30,.37,terrainPatch);
-    darkMix=smoothstep(.36,.43,.60*district+.40*regolith+.09*cross);
-    dryGrassMix=smoothstep(.32,.38,terrainPatch+.12*smoothstep(850.,1450.,position.y));
-    leafMix=smoothstep(.29,.35,lush-.15*smoothstep(1100.,1650.,position.y));
-    forestMix=smoothstep(.14,.53,woodland)*(1.-smoothstep(950.,1700.,position.y));
-    snowMix=smoothstep(.32,.39,.57*meadowPatch+.43*regolith+.10*broad+.065*cross);
-    beachMix=smoothstep(.18,2.45,position.y+.35*broad+.18*cross);
-
-    float scree=smoothstep(.10,.35,regolith)*(1.-smoothstep(.48,.83,n.y));
-    float foldedY=anchor.y+dot(anchor.xz,vec2(.225,-.135))
-               +36.*sin(anchor.x*.0016+anchor.z*.0021)+14.*sin(anchor.z*.0061);
-    float bedding=sin(foldedY*.072+district*2.1);
-    float seam=sin(foldedY*.187+regolith*3.8);
-    float bedEdge=smoothstep(.67,.96,bedding)*smoothstep(-.72,.42,seam);
-    vec3 mineralTint=mix(vec3(.86,.93,1.01),vec3(1.08,.98,.83),facies);
-    mineralTint*=1.-.11*bedEdge*cliff;
-    // Distinct exposed stone and turf rather than multiplying the same
-    // color-noise over every biome. Upper snowline follows slope and shelter.
-    float grassCover=greenMask*smoothstep(.41,.80,n.y);
-    grassCover=clamp(grassCover+(.27*(meadowPatch-.39)+.14*(district-.36))*shelf*greenMask,0.,1.);
-    // Alpine soil and scree interrupt the turf along exposed faces and on
-    // drier local pockets. The region comes from genuine aerial scans.
-    float barePatch=smoothstep(.40,.57,regolith+.35*(meadowPatch-.39));
-    grassCover*=1.-barePatch*(.29+.23*cliff)*(1.-woodland*.58);
-    float snowHold=smoothstep(.34,.88,n.y+(.46-regolith)*.30);
-    ice=snowMask*mix(.46,1.,snowHold);
-    ice=clamp(ice+(1.-ice)*snowMask*.23*smoothstep(.41,.68,meadowPatch)*shelf,0.,1.);
+    float h=position.y;
+    // Read two independent, rotated CC0 fields at landscape and local
+    // scales. Wide remaps make the control fields continuous, never tiles
+    // of an individual scan's dark and bright areas.
+    float coarse=sampleMat(turn*.00165+vec2(.237,.713),8.).g;
+    float local=sampleMat(anchor.xz*.0147+vec2(.52,.17),13.).g;
+    float faciesNoise=clamp(.50+(coarse-.364)*.55+(local-.25)*.23,.15,.85);
+    float exposed=clamp(-n.z*.72+n.x*.34,-1.,1.);
+    // Baked albedo retains terrain-erosion, broad canopy and moist-valley
+    // information. Never derive a binary vegetation boundary from it.
+    float moisture=clamp(.40+.32*greenMask+.19*woodland+.09*(1.-exposed)+.12*(faciesNoise-.5),0.,1.);
+    float slope=1.-smoothstep(.36,.82,n.y);
+    float grassSlope=smoothstep(.43,.88,n.y+(moisture-.55)*.16);
+    float alpine=1.-smoothstep(1000.,1670.,h+55.*exposed);
+    float grassCover=grassSlope*alpine*mix(.54,.98,moisture);
+    // Incised bare channels remain darker; protected turf is bright.
+    grassCover*=mix(.82,1.12,greenMask);
+    grassCover=clamp(grassCover*(1.-shore),0.,1.);
+    float snowline=1450.+120.*exposed+92.*(faciesNoise-.5)-80.*(moisture-.5);
+    float snowSupply=smoothstep(snowline-190.,snowline+245.,h);
+    float snowHold=mix(.12,1.,smoothstep(.36,.84,n.y+.16*(faciesNoise-.5)));
+    float frostCover=snowSupply*snowHold*(.97+.06*faciesNoise);
+    // Atlas evidence is a weak, smooth drainage/shelter correction, not
+    // a second independently mottled coat of snow.
+    ice=clamp(mix(frostCover,snowMask*snowHold,.24),0.,1.)*smoothstep(1110.,1360.,h);
     green=grassCover*(1.-ice);
+    // Gently folded rock formations: coherent elevation-oriented strata
+    // cross valleys, with finer bands only on exposed flanks. Local slip
+    // and runoff break the bands; avoid high-contrast horizontal stripes.
+    float foldedY=anchor.y+dot(anchor.xz,vec2(.18,-.12))
+      +64.*sin(anchor.x*.00074+anchor.z*.0013)+30.*sin(anchor.z*.0031+.7*sin(anchor.x*.0044));
+    float lithology=smoothstep(-.86,.86,sin(foldedY*.021+.44*sin(anchor.x*.0041))+.22*(faciesNoise-.5));
+    float bedding=sin(foldedY*.073+.29*sin(anchor.z*.0067));
+    float bedEdge=smoothstep(.38,.95,bedding+.62*(local-.25))*slope;
+    float talus=smoothstep(.33,.73,n.y)*(1.-smoothstep(.83,.98,n.y))*(1.-grassCover);
+    float darkMix=smoothstep(.08,.90,.62*lithology+.38*moisture);
     float rockAmount=(1.-grassCover)*(1.-ice)*(1.-shore);
-    vec3 dryStone=mix(vec3(.375,.356,.335),base*.87,.42);
-    if(rockAmount>.024){
-      vec3 stone=vec3(1.);
-      if(cliff<.975)stone=terrainPlanarPair(anchor.xz*.0082+vec2(.41,.17),vec4(vec3(.431,.364,.205),8.),vec4(vec3(0.22868,0.20275,0.17277),19.),darkMix,anchorDx.xz*.0082,anchorDy.xz*.0082);
-      if(cliff>.025){
-        vec3 wallRock=terrainTriPair(anchor,.0115,vec4(vec3(.419,.397,.346),4.),vec4(vec3(0.33161,0.27940,0.22140),20.),strataMix,triWeight,anchorDx,anchorDy);
-        stone=mix(stone,wallRock,cliff);
+    vec3 dryStone=mix(vec3(.438,.404,.358),vec3(.32,.355,.385),lithology*.75);
+    dryStone=mix(dryStone,vec3(.431,.402,.357),talus*.45);
+    dryStone*=1.-.08*bedEdge;
+    dryStone*=1.+clamp((coarse-.364)*.18+(local-.25)*.30,-.13,.12);
+    // Normalized relative scan grain is intentionally close to neutral:
+    // a brown photographic scan never recolours an entire mountainside.
+    // Material-scale triplanar samples prevent vertical streaking.
+    if(rockAmount>.024&&d<8000.){
+      vec3 bedPos=vec3(anchor.x*.74,anchor.y*1.15+dot(anchor.xz,vec2(.17,-.12)),anchor.z*.74);
+      vec3 bedDx=vec3(anchorDx.x*.74,anchorDx.y*1.15+dot(anchorDx.xz,vec2(.17,-.12)),anchorDx.z*.74);
+      vec3 bedDy=vec3(anchorDy.x*.74,anchorDy.y*1.15+dot(anchorDy.xz,vec2(.17,-.12)),anchorDy.z*.74);
+      vec3 stone=terrainTriPair(bedPos,.038,vec4(vec3(.419,.397,.346),4.),vec4(vec3(.33161,.27940,.22140),20.),lithology,triWeight,bedDx,bedDy);
+      float st=dot(stone,vec3(.25,.55,.20));
+      // Use actual dark rock on the gentler talus, but avoid additional
+      // texture reads when too far to resolve these fragments.
+      if(talus>.35&&d<2100.){
+        vec3 det=terrainPlanarPair(anchor.xz*.092+vec2(.41,.17),vec4(vec3(.431,.364,.205),8.),vec4(vec3(.22868,.20275,.17277),19.),darkMix,anchorDx.xz*.092,anchorDy.xz*.092);
+        st=mix(st,dot(det,vec3(.25,.55,.20)),talus*.68);
       }
-      dryStone*=clamp(stone,.43,1.72)*mineralTint*(1.-.16*scree);
-      dryStone*=mix(vec3(1.),vec3(.70,.78,.86),darkMix*(1.-cliff*.42)*.48);
-      dryStone=mix(dryStone,dryStone*vec3(1.18,1.09,.92),scree*.31);
+      dryStone*=mix(1.,clamp(st,.50,1.60),.83*(1.-smoothstep(2700.,8000.,d)));
     }
-    vec3 turfTone=mix(vec3(.24,.31,.13),vec3(.44,.42,.21),smoothstep(.12,.46,regolith));
-    if(grassCover*(1.-ice)>.024){
+    vec3 turfTone=mix(vec3(.39,.415,.235),vec3(.25,.352,.155),moisture);
+    turfTone=mix(turfTone,vec3(.43,.414,.252),smoothstep(930.,1580.,h)*(1.-moisture)*.35);
+    if(grassCover*(1.-ice)>.024&&d<5200.){
+      float dryMix=smoothstep(.26,.67,1.-moisture+.12*(faciesNoise-.5));
+      float leafMix=smoothstep(.38,.88,moisture);
       vec3 turf=vec3(0.);
-      if(dryGrassMix<.975)turf+=(1.-dryGrassMix)*terrainTriPair(anchor,.020,vec4(vec3(.389,.390,.220),5.),vec4(vec3(0.59219,0.51506,0.34953),23.),leafMix,triWeight,anchorDx,anchorDy);
-      if(dryGrassMix>.025)turf+=dryGrassMix*terrainTriPair(anchor,.020,vec4(vec3(0.31135,0.24077,0.08314),22.),vec4(vec3(0.31329,0.30751,0.11009),21.),strataMix,triWeight,anchorDx,anchorDy);
-      turfTone*=clamp(turf,.47,1.57);
-      turfTone*=mix(vec3(.91,1.03,.96),vec3(1.12,.91,.77),dryGrassMix*.58);
-      turfTone=mix(turfTone,vec3(.47,.435,.29),smoothstep(.44,.64,district)*shelf*.52);
-      float forestSoil=forestMix*(1.-smoothstep(450.,1450.,d))*smoothstep(.46,.85,n.y);
+      if(dryMix<.975)turf+=(1.-dryMix)*terrainTriPair(anchor,.062,vec4(vec3(.389,.390,.220),5.),vec4(vec3(.59219,.51506,.34953),23.),leafMix,triWeight,anchorDx,anchorDy);
+      if(dryMix>.025)turf+=dryMix*terrainTriPair(anchor,.075,vec4(vec3(.31135,.24077,.08314),22.),vec4(vec3(.31329,.30751,.11009),21.),lithology,triWeight,anchorDx,anchorDy);
+      turfTone*=mix(1.,clamp(dot(turf,vec3(.25,.55,.20)),.57,1.48),.80*(1.-smoothstep(2700.,5200.,d)));
+      float forestSoil=smoothstep(.12,.57,woodland)*(1.-smoothstep(950.,1700.,h))*(1.-smoothstep(450.,1450.,d))*grassSlope;
       if(forestSoil>.025){
-        vec3 soil=triMat(anchor,.032,24.,triWeight,anchorDx,anchorDy)/vec3(0.41678,0.35214,0.26538);
-        turfTone=mix(turfTone,vec3(.29,.265,.190)*clamp(soil,.44,1.65),forestSoil*.63);
+        vec3 soil=triMat(anchor,.13,24.,triWeight,anchorDx,anchorDy)/vec3(.41678,.35214,.26538);
+        turfTone=mix(turfTone,vec3(.29,.265,.190)*clamp(dot(soil,vec3(.25,.55,.20)),.55,1.5),forestSoil*.58);
       }
     }
-    vec3 frost=vec3(.86,.88,.91);
-    if(ice>.024){
-      vec3 drift=terrainTriPair(anchor,.014,vec4(vec3(.528,.528,.578),10.),vec4(vec3(0.59926,0.59487,0.57745),25.),snowMix,triWeight,anchorDx,anchorDy);
-      frost*=clamp(drift,.57,1.31);
-      frost*=mix(vec3(1.),vec3(.93,.965,1.02),snowMix*.36);
-      frost=mix(frost,vec3(.67,.73,.79),snowMask*(1.-snowHold)*.27);
+    vec3 frost=mix(vec3(.84,.87,.91),vec3(.95,.96,.97),snowHold);
+    if(ice>.024&&d<6500.){
+      float snowMix=smoothstep(.31,.74,moisture+.14*(faciesNoise-.5));
+      vec3 drift=terrainTriPair(anchor,.068,vec4(vec3(.528,.528,.578),10.),vec4(vec3(.59926,.59487,.57745),25.),snowMix,triWeight,anchorDx,anchorDy);
+      frost*=mix(1.,clamp(dot(drift,vec3(.25,.55,.20)),.78,1.22),.70*(1.-smoothstep(2500.,6500.,d)));
     }
     vec3 mixed=mix(mix(dryStone,turfTone,grassCover),frost,ice);
     if(shore>.024){
-      vec3 tidal=terrainPlanarPair(anchor.xz*.038,vec4(vec3(0.36062,0.33293,0.27047),26.),vec4(vec3(0.36947,0.32868,0.24980),27.),beachMix,anchorDx.xz*.038,anchorDy.xz*.038);
+      float beachMix=smoothstep(.18,2.45,h+.35*(faciesNoise-.5));
+      vec3 tidal=terrainPlanarPair(anchor.xz*.038,vec4(vec3(.36062,.33293,.27047),26.),vec4(vec3(.36947,.32868,.24980),27.),beachMix,anchorDx.xz*.038,anchorDy.xz*.038);
       vec3 beachTone=mix(vec3(.51,.45,.38),vec3(.72,.63,.51),beachMix);
       mixed=mix(mixed,beachTone*clamp(tidal,.55,1.49),shore);
     }
-    float materialBlend=.82*(1.-smoothstep(6500.,11000.,d));
-    color=mix(base,mixed,materialBlend);
+    // Retain source DEM's baked occlusion as broad brightness only.
+    // Otherwise its former diffuse mottling bleeds back into the new mix.
+    float diffuseAO=clamp(dot(base,vec3(.25,.55,.20))/max(.16,mix(mix(.44,.36,greenMask),.80,snowMask)),.74,1.12);
+    mixed*=mix(1.,diffuseAO,.46);
+    color=mix(base,mixed,.91*(1.-smoothstep(7200.,11000.,d)));
   }
   // Actual scanned mid-frequency textures supply the surface character;
   // independent scales avoid the uniform painted-looking noise of one repeated
   // texture. Triplanar rock texture is used only at the distances that resolve it.
-  float midRange=mix(3200.,4600.,detailQuality);
+  float midRange=mix(5600.,8400.,detailQuality);
   if(d<midRange){
     float macro=.397,rockContrast=0.,leafSoil=.39,iceDetail=.77;
     if((1.-green)*(1.-ice)*(1.-shore)>.035){
-      macro=triMat(anchor,.0242,4.,triWeight,anchorDx,anchorDy).g;
-      float rubble=sampleMat(anchor.xz*.024+vec2(.41,.26),13.).g;
-      rockContrast=mix((rubble-.25)*.98,(macro-.397)*1.26,cliff);
+      // A second, coarser geological structure band, neutral in chroma.
+      // Cross the smaller mineral grain without converting one entire face
+      // to a single photographed patch. Suppress at sub-pixel footprints.
+      vec3 bed=vec3(anchor.x*.78,anchor.y*1.16+dot(anchor.xz,vec2(.16,-.12)),anchor.z*.78);
+      vec3 bx=vec3(anchorDx.x*.78,anchorDx.y*1.16+dot(anchorDx.xz,vec2(.16,-.12)),anchorDx.z*.78);
+      vec3 by=vec3(anchorDy.x*.78,anchorDy.y*1.16+dot(anchorDy.xz,vec2(.16,-.12)),anchorDy.z*.78);
+      float meso=triMat(bed,.0195,4.,triWeight,bx,by).g;
+      macro=meso;
+      float rubble=sampleMat(turn*.071+vec2(.41,.26),13.).g;
+      rockContrast=mix((rubble-.25)*.80,(macro-.397)*1.56,mix(.54,1.,cliff));
     }
-    if(green>.035)leafSoil=triMat(anchor,.043,5.,triWeight,anchorDx,anchorDy).g;
-    if(ice>.035)iceDetail=triMat(anchor,.048,6.,triWeight,anchorDx,anchorDy).r;
-    float textureFade=1.-smoothstep(midRange*.37,midRange,d);
-    float variance=mix(rockContrast,(leafSoil-.39)*.93,green);
-    variance=mix(variance,(iceDetail-.77)*.82,ice);
-    color*=1.+clamp(variance,-.37,.48)*textureFade*(1.-shore);
+    if(green>.035)leafSoil=triMat(anchor,.055,5.,triWeight,anchorDx,anchorDy).g;
+    if(ice>.035)iceDetail=triMat(anchor,.063,6.,triWeight,anchorDx,anchorDy).r;
+    float textureFade=1.-smoothstep(midRange*.56,midRange,d);
+    float variance=mix(rockContrast,(leafSoil-.39)*1.05,green);
+    variance=mix(variance,(iceDetail-.77)*.50,ice);
+    color*=1.+clamp(variance,-.30,.36)*textureFade*(1.-shore);
     highFreq=mix(macro,leafSoil,green);
     if(d<520.){
       vec3 rock=vec3(.421,.40,.368),sod=vec3(.4,.4,.238),frost=vec3(.81,.845,.89),sand=vec3(.73,.625,.5);
@@ -481,26 +527,26 @@ void main(){
   if(d<normalRange){
     vec3 v=vec3(0.);
     if((1.-green)*(1.-ice)>.035){
-      vec2 top=detailNormal(anchor.xz*.0084+vec2(.22,.36),14.);
+      vec2 top=detailNormal(anchor.xz*.045+vec2(.22,.36),14.);
       v=vec3(top.x,0.,top.y);
       if(cliff>.09){
-        vec2 flankX=detailNormal(anchor.zy*.0223,15.);
-        vec2 flankZ=detailNormal(anchor.xy*.0223,15.);
+        vec2 flankX=detailNormal(anchor.zy*.076,15.);
+        vec2 flankZ=detailNormal(anchor.xy*.076,15.);
         vec3 faceNormal=(vec3(0.,flankX.y,flankX.x)*triWeight.x+vec3(flankZ.x,flankZ.y,0.)*triWeight.z)/max(.001,triWeight.x+triWeight.z);
         v=mix(v,faceNormal,cliff);
       }
     }
-    if(green>.035){vec2 pasture=detailNormal(turn*.029,16.);v=mix(v,vec3(.6*pasture.x+.8*pasture.y,0.,-.8*pasture.x+.6*pasture.y),green);}
-    if(ice>.035){vec2 snow=detailNormal(turn*.033,17.);v=mix(v,vec3(snow.x,0.,snow.y)*1.12,ice);}
+    if(green>.035){vec2 pasture=detailNormal(turn*.11,16.);v=mix(v,vec3(.6*pasture.x+.8*pasture.y,0.,-.8*pasture.x+.6*pasture.y),green);}
+    if(ice>.035){vec2 snow=detailNormal(turn*.12,17.);v=mix(v,vec3(snow.x,0.,snow.y)*1.12,ice);}
     if(shore>.01)v=mix(v,vec3(detailNormal(anchor.xz*.057,18.),0.).xzy*.65,shore);
     float fade=1.-smoothstep(normalRange*.385,normalRange,d);
-    n=normalize(n+(v-n*dot(v,n))*fade*.93);
+    n=normalize(n+(v-n*dot(v,n))*fade*mix(.67,.95,cliff));
     if(d<150.&&detailQuality>.005){
       float faceMask=(1.-shore)*(1.-ice*.85)*(1.-green*.9);
       float sharpness=(1.-smoothstep(35.,150.,d))*faceMask*detailQuality;
-      vec2 dx=detailNormal(anchor.zy*.078,15.);
-      vec2 dy=detailNormal(anchor.xz*.078,15.);
-      vec2 dz=detailNormal(anchor.xy*.078,15.);
+      vec2 dx=detailNormal(anchor.zy*.38,15.);
+      vec2 dy=detailNormal(anchor.xz*.38,15.);
+      vec2 dz=detailNormal(anchor.xy*.38,15.);
       vec3 micro=triWeight.x*vec3(0.,dx.y,dx.x)+triWeight.y*vec3(dy.x,0.,dy.y)+triWeight.z*vec3(dz.x,dz.y,0.);
       n=normalize(n+.46*sharpness*(micro-n*dot(micro,n)));
     }
@@ -927,13 +973,15 @@ void main(){
 // A contiguous, depth-tested waterfall surface. Unlike a painted heightfield,
  // every vertex belongs to the falling stream. The upstream ballistic envelope
  // carries water clear of ledges while gravity brings it back to the bed.
-export const fallsVS=precision+projection+cascades+`
+export const fallsVS=precision+projection+cascades+hydraulic+`
 uniform int fallId;
 uniform int fallRows;
 out vec3 waterPosition;
 out vec2 flowUV;
 out float runFraction;
 out float bedRise;
+out float travelTime;
+flat out int waterfallId;
 void main(){
   const int COLS=24;
   int cell=gl_VertexID/6,k=gl_VertexID%6;
@@ -941,29 +989,16 @@ void main(){
   row+=(k==1||k==2||k==4)?1:0;
   col+=(k==2||k==4||k==5)?1:0;
   float t=float(row)/float(fallRows),u=float(col)/float(COLS)*2.-1.;
-  int id=fallId;
-  float run=sizes[id].x;
-  float along=mix(-3.,run+3.,t);
-  float fringe=.87+.13*sin(along*.271+time*.39)+.072*sin(along*1.13-time*.68)+.054*sin(along*2.47+time*.41);
-  float width=fallWidth(along,id)*fringe;
-  float cross=u*width;
-  vec2 p=fallPath(along,cross,id);
-  float d=length(p-camera.xz);
-  float fp=max(.5,d*.010);
-  float h=ridgeHeight(p,fp);
-  // Ballistic gravity envelope: carry momentum over sharp ledges rather
-  // than stick to every surface wrinkle. 7m/s lateral speed gives ~.10*s².
-  float prev=max(-3.,along-4.);
-  vec2 upstream=fallPath(prev,cross,id);
-  float upstreamY=ridgeHeight(upstream,fp);
-  float drop=.095*(along-prev)*(along-prev)+1.2*(along-prev);
-  float detachment=clamp(upstreamY-h-drop,0.,2.25);
-  float bulge=.20+.12*sin(cross*3.1+along*.74-time*5.6)+.07*sin(cross*8.2-along*.45+time*8.2);
-  float start=smoothstep(-3.,1.5,along),end=1.-smoothstep(run-1.,run+3.,along);
-  float rise=(.39+detachment+bulge*(1.-.68*abs(u)))*start*end*(1.-.72*smoothstep(.71,1.,abs(u)));
-  waterPosition=vec3(p.x,h+max(.18,rise),p.y);
-  flowUV=vec2(cross,along);
-  runFraction=t;bedRise=detachment;
+  int id=fallId;waterfallId=id;
+  float run=sizes[id].x,along=mix(-3.,run+3.,t);
+  vec2 p=hydraulicPath(along,u,id);
+  vec2 ht=hydraulicSample(t,u,id);
+  waterPosition=vec3(p.x,ht.x,p.y);
+  flowUV=vec2(u,along);
+  runFraction=t;travelTime=ht.y;
+  // Steeper stretches aerate more, without moving the liquid geometry.
+  vec2 next=hydraulicSample(min(1.,t+.008),u,id);
+  bedRise=clamp((ht.x-next.x)/max(.03,run*.008),0.,3.)*.40;
   gl_Position=project(waterPosition);
 }`;
 export const fallsFS=precision+projection+cascades+skySample+`
@@ -971,6 +1006,8 @@ in vec3 waterPosition;
 in vec2 flowUV;
 in float runFraction;
 in float bedRise;
+in float travelTime;
+flat in int waterfallId;
 out vec4 result;
 float flowHash(vec2 p){
   vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));v+=dot(v,v.yzx+33.33);
@@ -982,13 +1019,16 @@ float flowNoise(vec2 p){
              mix(flowHash(a+vec2(0,1)),flowHash(a+1.),f.x),f.y);
 }
 void main(){
-  float x=flowUV.x,s=flowUV.y;
-  int id=waterPosition.x<25450.?0:waterPosition.x<26100.?1:waterPosition.x<27400.?2:3;
-  float w=fallWidth(s,id);
+  float lane=flowUV.x,s=flowUV.y;
+  int id=waterfallId;
+  float w=fallWidth(s,id),x=lane*sizes[id].y*.75;
   float t=clamp(s/sizes[id].x,0.,1.);
   // Accelerating advection, streaks aligned with gravity. Different spatial
   // and temporal frequencies avoid one repeating texture tile.
-  float flow=s*.21-time*(1.6+1.15*sqrt(t));
+  // Every moving pattern uses this ONE retarded-time coordinate.
+  // d(tau-time)/ds is strictly positive: a feature cannot reverse at
+  // long uptime, even if local flow speed changes along the cascade.
+  float flow=(travelTime-time)*2.2;
   // A scanned foam texture is stretched by the local velocity gradient,
   // with independent domain warps; no evenly spaced stripes.
   vec2 coarse=vec2(x*.23,flow*.26);
@@ -996,11 +1036,11 @@ void main(){
   float surge=flowNoise(vec2(x*.31,flow*.43)+vec2(f0*.55,.31));
   vec2 uv=vec2(x*.54+.34*(f0-.5)+.16*(surge-.5),flow*.36+.12*(surge-.5));
   vec3 a=texture(mats,vec3(uv,3.)).rgb;
-  vec3 b=texture(mats,vec3(uv*vec2(2.38,1.42)+vec2(.37*(f0-.5)+.027*time,-.29*time),3.)).rgb;
+  vec3 b=texture(mats,vec3(uv*vec2(2.38,1.42)+vec2(.37*(f0-.5),-.29),3.)).rgb;
   float stream=smoothstep(.25,.80,f0*.58+a.g*.52+b.g*.22);
   float filament=smoothstep(.22,.76,a.g*.52+b.g*.52+f0*.26);
   float aeration=smoothstep(.18,.68,.36*filament+.38*a.g+.31*b.g+.19*t+.13*bedRise);
-  float edge=abs(x)/max(w,.5)+.25*(.5-b.g)+.045*sin(s*1.19-time*1.5);
+  float edge=abs(lane)+.25*(.5-b.g)+.045*sin(flow*.72);
   float cover=(1.-smoothstep(.64,1.00,edge))*smoothstep(0.,.036,runFraction)*(1.-smoothstep(.975,1.,runFraction));
   if(cover<.03)discard;
   vec3 n=normalize(cross(dFdx(waterPosition),dFdy(waterPosition)));
@@ -1032,7 +1072,7 @@ void main(){
 // V17: fixed small GPU particle batches (no CPU particle arrays).
 // Slot IDs interleave stream beads, free-flight splashes and impact mist so
 // the same assignments survive adaptive count changes.
-export const sprayVS=precision+projection+oceanSurface+cascades+`
+export const sprayVS=precision+projection+oceanSurface+cascades+hydraulic+`
 uniform float pixelScale;
 uniform int seaSide;
 out float opacity;
@@ -1056,15 +1096,16 @@ void main(){
     vec2 p;float y,life,size,alpha;
     if(kind<9){
       if(kind>2)return;
-      // Accelerating coherent droplets. The real heightfield provides the
-      // stream bed; clearance/turbulent expansion rise at steep sections.
-      life=fract(time*(.23+.15*b)+a);
-      float along=run*(.36*life+.64*life*life);
-      float across=(c-.5)*1.55*fallWidth(along,id)+.65*sin(life*36.+d*21.);
-      p=fallPath(along,across,id);
-      float foot=ridgeHeight(p,1.);
-      float lift=.23+(.35+1.7*d)*sin(life*3.14159)+.42*abs(sin(along*.62+d*19.));
-      y=foot+lift;
+      // Attached beads move down the same measured hydraulic path.
+      int lane=clamp(int(4.+c*16.),4,20);
+      float duration=hydraulicTexel(256,lane,id).y;
+      float elapsed=mod(time+a*duration,duration);
+      life=elapsed/duration;
+      float station=hydraulicStation(elapsed,lane,id);
+      float along=mix(-3.,run+3.,station);
+      float lateral=float(lane)/12.-1.;
+      p=hydraulicPath(along,lateral,id);
+      y=hydraulicSample(station,lateral,id).x+.10;
       size=mix(.018,.075,c*c)*(1.+.22*life);
       alpha=.40*smoothstep(0.,.06,life)*(1.-smoothstep(.91,1.,life));
       particleStyle=.34;
@@ -1072,8 +1113,9 @@ void main(){
       // Ballistic droplets: distributed launch ledges along the same
       // authored corridor, gravitational descent, terrain occlusion.
       float station=run*(.035+.86*c*c);
-      vec2 base=fallPath(station,(b-.5)*1.15*fallWidth(station,id),id);
-      float h=ridgeHeight(base,1.)+.42;
+      float lane=(b-.5)*1.15;
+      vec2 base=hydraulicPath(station,lane,id);
+      float h=hydraulicSample((station+3.)/(run+6.),lane,id).x+.12;
       life=fract(time*(.64+.36*d)+a);
       float t=life*(.80+.49*b);
       p=base+downhill*t*(2.9+5.*c)+side*(d-.5)*t*6.6;
@@ -1086,8 +1128,10 @@ void main(){
     }else{
       // Impact plume: dense ballistic splashes around the pool and soft,
       // spatially intermittent mist at the outer edge, never a solid cloud.
-      vec2 base=fallPath(run+(b-.5)*4.,(c-.5)*width*1.35,id);
-      float h=ridgeHeight(base,1.)+.25;
+      float station=run+(b-.5)*4.;
+      float lane=(c-.5)*1.35;
+      vec2 base=hydraulicPath(station,lane,id);
+      float h=hydraulicSample((station+3.)/(run+6.),lane,id).x+.15;
       bool mist=kind==15;
       life=fract(time*(mist?.45:1.02)+a);
       float t=life*(mist?2.1:1.15);

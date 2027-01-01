@@ -29,7 +29,42 @@ for(let i=0;i<falls.length;i++){
  const pool=[x+dx*(run+15)+dz*w*.44,z+dz*(run+15)-dx*w*.44];
  specs.push(['fall'+i+'-pool',{x:pool[0],z:pool[1],agl:5.0,yaw:yaw+180,pitch:12,bank:0,speed:0}]);
  specs.push(['fall'+i+'-aerial',{x:x+dx*run*.44+dz*85,z:z+dz*run*.44-dx*85,agl:85,yaw:Math.atan2(-dz,-dx)*180/Math.PI,pitch:-25,bank:0,speed:0}]);
+ // Search visible oblique cameras using the real heightfield to avoid
+ // the side of a neighbouring mountain occluding the whole waterfall.
+ const cx=x+dx*run*.5,cz=z+dz*run*.5,cy=world.ground(cx,cz),points=[];
+ for(let k=0;k<=32;k++){
+   const s=run*k/32,drift=Math.sin(s*.127+i)*1.3+Math.sin(s*.067-.9)*1.5;
+   const px=x+dx*s-dz*drift,pz=z+dz*s+dx*drift;
+   points.push([px,world.ground(px,pz)+1.6,pz]);
+ }
+ let best=null;
+ for(const theta of [-75,-55,-35,-15,0,15,35,55,75].map(v=>v*Math.PI/180))
+ for(const radius of [1.25,1.6,2.1,2.8].map(v=>v*run+45))
+ for(const rise of [.25,.5,.85,1.25,1.8].map(v=>v*run+55)){
+   const ex=cx+radius*(dx*Math.cos(theta)+dz*Math.sin(theta)),ez=cz+radius*(dz*Math.cos(theta)-dx*Math.sin(theta));
+   const ey=Math.max(cy+rise,world.ground(ex,ez)+30);
+   let count=0;
+   for(const q of points){
+     let visible=true;
+     for(let t=.025;t<.98;t+=.025){
+       const xx=q[0]+(ex-q[0])*t,zz=q[2]+(ez-q[2])*t,yy=q[1]+(ey-q[1])*t;
+       if(yy<world.ground(xx,zz)+1.0){visible=false;break;}
+     }
+     if(visible)count++;
+   }
+   // Prefer a full view with a useful projected waterfall length.
+   const dist=Math.hypot(radius,ey-cy);
+   const span=Math.hypot(points[0][0]-points.at(-1)[0],points[0][1]-points.at(-1)[1],points[0][2]-points.at(-1)[2]);
+   const dxv=(cx-ex)/dist,dyv=(cy-ey)/dist,dzv=(cz-ez)/dist;
+   const parallel=(points[0][0]-points.at(-1)[0])*dxv+(points[0][1]-points.at(-1)[1])*dyv+(points[0][2]-points.at(-1)[2])*dzv;
+   const apparent=Math.sqrt(Math.max(0,span*span-parallel*parallel))/dist;
+   const score=count*100+Math.min(.85,apparent)*24;
+   if(!best||score>best.score)best={score,count,ex,ey,ez};
+ }
+ const {ex,ey,ez}=best,agl=ey-world.ground(ex,ez);
+ console.log('full fall',i,'estimated unobscured stations',best.count,'of',points.length);
+ specs.push(['fall'+i+'-full',{x:ex,z:ez,agl,yaw:Math.atan2(cx-ex,-(cz-ez))*180/Math.PI,pitch:Math.atan2(cy-ey,Math.hypot(cx-ex,cz-ez))*180/Math.PI,bank:0,speed:0}]);
 }
 specs.push(['crest-close',{x:27948,z:7588,agl:3.4,yaw:90,pitch:8,bank:0,speed:0}]);
-const filter=process.env.SCENES?.split(',');const poses=process.env.POSES?JSON.parse(fs.readFileSync(process.env.POSES)).stats:[];let stats=[];for(const [name,site] of specs){if(filter&&!filter.includes(name))continue;let d=new world.Drone(site,'Acro'),v=d.view(opt,width/height);const match=poses.find(p=>p.name===name);if(match){v.pos=match.pos;v.agl=v.pos[1]-world.ground(v.pos[0],v.pos[2]);if(v.agl<1)throw new Error('Fixed comparison camera covered by updated terrain: '+name);}render(v,+(process.env.TIME||4.3),opt,scale);rec('qaDamageShot',[name]);let at=commands.length;const repeats=Math.max(1,+(process.env.SAMPLES||1)),moving=process.env.MOTION==='1',origin=[...v.pos],agl=v.agl;for(let j=0;j<repeats;j++){if(moving){v.pos=[origin[0]+j*.7,0,origin[2]-j*2.1];v.pos[1]=world.ground(v.pos[0],v.pos[2])+agl;}rec('qaDamageStart',[stats.length*100+j,false,name,0]);render(v,+(process.env.TIME||4.3)+.016+j*(moving?.1:.016),opt,scale);rec('qaDamageEnd',[stats.length*100+j,false,name,0]);if(moving&&j%4===0)rec('qaDamageShot',[name+'-motion-'+j]);}const c=commands.slice(at),tri=c.filter(x=>x[0].startsWith('draw')).reduce((p,x)=>p+((x[1]===4?Math.floor(x[0].startsWith('drawElements')?x[2]/3:x[3]/3):0)*(x[0].endsWith('Instanced')?x.at(-1):1)),0);stats.push({name,pos:v.pos,agl:v.agl,draws:c.filter(x=>x[0].startsWith('draw')).length/repeats,triangles:tri/repeats});console.log(name,stats.at(-1))}
+const filter=process.env.SCENES?.split(',');const poses=process.env.POSES?JSON.parse(fs.readFileSync(process.env.POSES)).stats:[];let stats=[];for(const [name,site] of specs){if(filter&&!filter.includes(name))continue;let d=new world.Drone(site,'Acro'),v=d.view(opt,width/height);const match=poses.find(p=>p.name===name);if(match){v.pos=match.pos;v.agl=v.pos[1]-world.ground(v.pos[0],v.pos[2]);if(v.agl<1)throw new Error('Fixed comparison camera covered by updated terrain: '+name);}render(v,+(process.env.TIME||4.3),opt,scale);rec('qaDamageShot',[name]);if(process.env.TEMPORAL==='1'){for(const t of [4.8,5.8,60.,180.,7200.]){render(v,t,opt,scale);rec('qaDamageShot',[name+'-t'+t]);}}let at=commands.length;const repeats=Math.max(1,+(process.env.SAMPLES||1)),moving=process.env.MOTION==='1',origin=[...v.pos],agl=v.agl;for(let j=0;j<repeats;j++){if(moving){v.pos=[origin[0]+j*.7,0,origin[2]-j*2.1];v.pos[1]=world.ground(v.pos[0],v.pos[2])+agl;}rec('qaDamageStart',[stats.length*100+j,false,name,0]);render(v,+(process.env.TIME||4.3)+.016+j*(moving?.1:.016),opt,scale);rec('qaDamageEnd',[stats.length*100+j,false,name,0]);if(moving&&j%4===0)rec('qaDamageShot',[name+'-motion-'+j]);}const c=commands.slice(at),tri=c.filter(x=>x[0].startsWith('draw')).reduce((p,x)=>p+((x[1]===4?Math.floor(x[0].startsWith('drawElements')?x[2]/3:x[3]/3):0)*(x[0].endsWith('Instanced')?x.at(-1):1)),0);stats.push({name,pos:v.pos,agl:v.agl,draws:c.filter(x=>x[0].startsWith('draw')).length/repeats,triangles:tri/repeats});console.log(name,stats.at(-1))}
 fs.closeSync(fd);fs.writeFileSync(out+'.json',JSON.stringify({commands,width,height,media:path.join(root,'media'),stats}));console.log(commands.length,'commands',Math.round(written/1048576),'MiB');

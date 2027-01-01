@@ -1,0 +1,167 @@
+[
+  {
+    "i": 0,
+    "impact": false,
+    "trial": "summit",
+    "block": 0,
+    "ms": 198.71593099998108,
+    "draws": 11,
+    "triangles": 574826,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 1,
+    "impact": false,
+    "trial": "summit",
+    "block": 0,
+    "ms": 193.96731199998385,
+    "draws": 11,
+    "triangles": 574826,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 2,
+    "impact": false,
+    "trial": "summit",
+    "block": 0,
+    "ms": 174.2929789999721,
+    "draws": 11,
+    "triangles": 574826,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 100,
+    "impact": false,
+    "trial": "ridge",
+    "block": 0,
+    "ms": 174.48422600000413,
+    "draws": 14,
+    "triangles": 592218,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 101,
+    "impact": false,
+    "trial": "ridge",
+    "block": 0,
+    "ms": 187.56805800001075,
+    "draws": 14,
+    "triangles": 592218,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 102,
+    "impact": false,
+    "trial": "ridge",
+    "block": 0,
+    "ms": 190.50770999996303,
+    "draws": 14,
+    "triangles": 592218,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 200,
+    "impact": false,
+    "trial": "shore-low",
+    "block": 0,
+    "ms": 146.3685070000338,
+    "draws": 16,
+    "triangles": 615042,
+    "uploaded": 0,
+    "uniforms": 140
+  },
+  {
+    "i": 201,
+    "impact": false,
+    "trial": "shore-low",
+    "block": 0,
+    "ms": 141.56524200001286,
+    "draws": 16,
+    "triangles": 615042,
+    "uploaded": 0,
+    "uniforms": 140
+  },
+  {
+    "i": 202,
+    "impact": false,
+    "trial": "shore-low",
+    "block": 0,
+    "ms": 125.31319500004656,
+    "draws": 16,
+    "triangles": 615042,
+    "uploaded": 0,
+    "uniforms": 140
+  },
+  {
+    "i": 300,
+    "impact": false,
+    "trial": "fall1-pool",
+    "block": 0,
+    "ms": 236.63399999998092,
+    "draws": 17,
+    "triangles": 627730,
+    "uploaded": 0,
+    "uniforms": 137
+  },
+  {
+    "i": 301,
+    "impact": false,
+    "trial": "fall1-pool",
+    "block": 0,
+    "ms": 232.43916400002718,
+    "draws": 17,
+    "triangles": 627730,
+    "uploaded": 0,
+    "uniforms": 137
+  },
+  {
+    "i": 302,
+    "impact": false,
+    "trial": "fall1-pool",
+    "block": 0,
+    "ms": 209.61012300000448,
+    "draws": 17,
+    "triangles": 627730,
+    "uploaded": 0,
+    "uniforms": 137
+  },
+  {
+    "i": 400,
+    "impact": false,
+    "trial": "fall2-full",
+    "block": 0,
+    "ms": 190.74829900000623,
+    "draws": 15,
+    "triangles": 617578,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 401,
+    "impact": false,
+    "trial": "fall2-full",
+    "block": 0,
+    "ms": 185.13553499997215,
+    "draws": 15,
+    "triangles": 617578,
+    "uploaded": 0,
+    "uniforms": 122
+  },
+  {
+    "i": 402,
+    "impact": false,
+    "trial": "fall2-full",
+    "block": 0,
+    "ms": 187.92240699997365,
+    "draws": 15,
+    "triangles": 617578,
+    "uploaded": 0,
+    "uniforms": 122
+  }
+]

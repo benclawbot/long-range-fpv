@@ -1,0 +1,16 @@
+# V19 candidate — continuous alpine facies
+
+Base: GitHub main V18 b9418ef2cc4e7d2d50d02b7c4035b430392a859a. Apply `land-facies-v19.patch` from the project root with `git apply`; it edits only the terrain-fragment shader in dist/shaders.js. Water/foam/cascade, forest, heightfield, camera, controls, map and assets are unchanged. Separate waterfall work can be integrated independently. No new sampler, asset or draw call.
+
+Root cause: V18 used aircraft-scale photographic texture projection (~87m period) with a narrow .30–.37 material selector and .43–1.72 RGB gain, multiplying already tinted ground colors. A further large projected contrast layer compounded the effect. Green and snow were read as approximate thresholds from already baked visual colors. These become huge patchy brown faces and discontinuous snow.
+
+Changes:
+- Continuous height/slope/aspect/moisture masks; use DEM baked color/density as weak climate evidence rather than primary hard color gates. This is a runoff/shelter approximation, not a new hydrological simulation.
+- Coherent, irregular folded lithology bands varying warm and cool stone, fine bedding only on flanks; less overexposed brown and better contiguous snow coverage.
+- Reuse every appropriate scan in the existing V16 material array. Two rotated decorrelated world-fixed mask scales; source scan luminance normalized and amplitude constrained; retain different actual stone, dry/lush turf, forest soil, sand and snow images. World projected texture periods are artistic meso-band sizes (not verified source physical scan dimensions).
+- Triplanar slopes, derivative-safe folded vertical coordinates, two stone detail bands (22–36 m and ~44–65 m projected meso periods), smaller normal-map periods and subpixel distance fade. Preserve near high-frequency retained scans; retain actual PBR normal access, no new render pass.
+- First candidate visibly too smooth, rejected. Second and third iterations restored granular relief without dominant patch coloration. Third candidate is current patch, not earlier iteration.
+
+Native validation: four fixed cameras at 960×540 and three 720×405 compact/Performance views through actual WebGL command stream, native Mesa llvmpipe GLES3.2 replay. Both final desktop and final compact link all 10 native programs and report no GL errors. Draws and triangle counts match baseline exactly. `metrics.json` contains per-camera medians, p95s and sample sizes; images are unedited pixel side-by-side plates. Desktop aggregate median 144.26→150.05 ms (+4.0%); compact 78.77→84.65 ms (+7.5%). Samples are short and concurrent load affected some comparisons; no physical PC FPS claim. Browser entry attempted via Chromium/Playwright, but provided Chromium launcher points to a missing executable; WebGL scene initialization and renderer run were exercised by the native tests. Parent can verify final integrated game in browser on publication.
+
+Remaining visual gaps: (1) very distant ridge faces remain soft because terrain mesh and mip resolution are limited; (2) large unbroken slopes have limited true relief and no new geometry (out-of-scope); (3) forest under-canopy raster and baked lighting still limit natural variation. The candidate improves texturing, not geology geometry. Existing snowfall and sea behavior unchanged. No new files are needed in the distribution.

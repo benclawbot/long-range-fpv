@@ -22,6 +22,14 @@ These are actual frames from the game's renderer, captured offscreen with the HU
 
 Seven coordinated scenery upgrades: offline hydraulic, thermal and wind erosion; a photographic sky with coherently calibrated daylight and atmospheric depth; strata and slope-aware multiscale materials; ecologically placed, instanced forests with aerial canopy levels; depth-aware coast, water and waterfalls; directional edge antialiasing and restrained speed optics. The original coastline, launch grounds, waterfall routes, flight model, sound and controller settings are preserved. [Matched before/after engine screenshots and regression report](docs/v12/README.md).
 
+## V19 · Hydraulic waterfall direction and terrain material continuity
+
+Four cascades now use a terrain-derived, gravity-driven baked hydraulic profile, with monotonically descending water levels and a shared travel-time coordinate controlling the sheet, droplets and CPU fallback animation. Fixed the old time-dependent phase reversal and local uphill terrain-following. [Waterfall research, tests and evidence](docs/v19/waterfall-hydraulics.md), [matched views](docs/v19/waterfall-before-after.jpg), [temporal frames](docs/v19/waterfall-temporal.jpg).
+
+Alpine terrain now blends the existing scanned rock, scree, vegetation and snow through smoother slope-, elevation-, moisture- and geology-driven transitions. Medium-scale structures and finer triplanar scan detail replace giant mottled mineral patches. [Terrain comparisons and metrics](docs/v19/terrain/README.md). Geometry, ocean simulation, and V18 flight controls are unchanged.
+
+Combined desktop (8,694 GLES commands) and compact (5,055 commands) scene replays linked all ten shaders with zero GL errors; maximum texture unit 21. Physical-device performance is not measured.
+
 ## V18 · Continuous waterfall surfaces and manual Acro throttle
 
 Four cascades now use depth-tested moving water rather than a painted terrain ribbon, layered turbulent whitewater and separate wet banks, with fine impact spray. [Matched in-engine before/after](docs/v18/waterfall-v18-before-after.jpg), [render metrics and caveats](docs/v18/WATERFALL-V18.md).

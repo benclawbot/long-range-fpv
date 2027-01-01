@@ -1,0 +1,158 @@
+{
+  "renderer": "Mesa llvmpipe GLES 3.2 exact game draw-stream replay; concurrent load may influence, not physical FPS",
+  "results": {
+    "desktop": {
+      "resolution": [
+        960,
+        540
+      ],
+      "scenes": [
+        {
+          "name": "summit",
+          "pos": [
+            25146,
+            1996.2036010702457,
+            11484
+          ],
+          "agl": 52,
+          "draws": 11,
+          "triangles": 572522,
+          "before_median_ms": 138.4,
+          "after_median_ms": 153.21,
+          "before_samples": 4,
+          "after_samples": 5,
+          "before_p95_ms": 149.88,
+          "after_p95_ms": 181.15,
+          "mean_rgb_delta": 11.61,
+          "pixels_changed_gt10": 42.64
+        },
+        {
+          "name": "ridge",
+          "pos": [
+            26794,
+            952.5977055846587,
+            9110
+          ],
+          "agl": 90,
+          "draws": 14,
+          "triangles": 589914,
+          "before_median_ms": 150.48,
+          "after_median_ms": 180.31,
+          "before_samples": 4,
+          "after_samples": 5,
+          "before_p95_ms": 153.26,
+          "after_p95_ms": 200.63,
+          "mean_rgb_delta": 4.26,
+          "pixels_changed_gt10": 22.56
+        },
+        {
+          "name": "cliff",
+          "pos": [
+            27933,
+            216.6199622633679,
+            8340
+          ],
+          "agl": 72,
+          "draws": 14,
+          "triangles": 606642,
+          "before_median_ms": 154.57,
+          "after_median_ms": 146.88,
+          "before_samples": 4,
+          "after_samples": 5,
+          "before_p95_ms": 158.63,
+          "after_p95_ms": 175.09,
+          "mean_rgb_delta": 3.13,
+          "pixels_changed_gt10": 16.28
+        },
+        {
+          "name": "ground-skim",
+          "pos": [
+            26685,
+            941.2376585955176,
+            9090
+          ],
+          "agl": 5,
+          "draws": 16,
+          "triangles": 620642,
+          "before_median_ms": 141.49,
+          "after_median_ms": 137.0,
+          "before_samples": 4,
+          "after_samples": 5,
+          "before_p95_ms": 144.96,
+          "after_p95_ms": 142.33,
+          "mean_rgb_delta": 8.53,
+          "pixels_changed_gt10": 31.23
+        }
+      ],
+      "before_median_ms": 144.26,
+      "after_median_ms": 150.05
+    },
+    "compact": {
+      "resolution": [
+        720,
+        405
+      ],
+      "scenes": [
+        {
+          "name": "summit",
+          "pos": [
+            25146,
+            1996.2036010702457,
+            11484
+          ],
+          "agl": 52,
+          "draws": 11,
+          "triangles": 262402,
+          "before_median_ms": 79.17,
+          "after_median_ms": 91.94,
+          "before_samples": 4,
+          "after_samples": 4,
+          "before_p95_ms": 104.92,
+          "after_p95_ms": 93.73,
+          "mean_rgb_delta": 11.31,
+          "pixels_changed_gt10": 41.41
+        },
+        {
+          "name": "ridge",
+          "pos": [
+            26794,
+            952.5977055846587,
+            9110
+          ],
+          "agl": 90,
+          "draws": 12,
+          "triangles": 264130,
+          "before_median_ms": 84.91,
+          "after_median_ms": 74.58,
+          "before_samples": 4,
+          "after_samples": 4,
+          "before_p95_ms": 99.16,
+          "after_p95_ms": 89.75,
+          "mean_rgb_delta": 4.13,
+          "pixels_changed_gt10": 21.8
+        },
+        {
+          "name": "ground-skim",
+          "pos": [
+            26685,
+            941.2376585955176,
+            9090
+          ],
+          "agl": 5,
+          "draws": 16,
+          "triangles": 279874,
+          "before_median_ms": 77.81,
+          "after_median_ms": 80.97,
+          "before_samples": 4,
+          "after_samples": 4,
+          "before_p95_ms": 108.83,
+          "after_p95_ms": 85.54,
+          "mean_rgb_delta": 7.79,
+          "pixels_changed_gt10": 29.5
+        }
+      ],
+      "before_median_ms": 78.77,
+      "after_median_ms": 84.65
+    }
+  }
+}

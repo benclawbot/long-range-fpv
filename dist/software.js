@@ -5,9 +5,18 @@ import {waveHeight} from './ocean.js';
 import {prepareRelief,fields} from './geology.js';
 import {daylight} from './render.js';
 import {falls} from './shaders.js';
+import {fallProfileBase64,fallProfileWidth} from './falls-data.js';
 function smooth(x){
   const t=clamp(x,0,1);
   return t*t*(3-2*t);
+}
+// The CPU fallback retains its inexpensive terrain-decal rendering but
+// uses the identical downstream travel coordinate and static channel width.
+const hydraulicBytes=Uint8Array.from(atob(fallProfileBase64),c=>c.charCodeAt(0));
+function fallTravel(id,station){
+  const row=clamp(station*256,0,256),i=Math.floor(row),j=Math.min(256,i+1);
+  const a=((id*257+i)*fallProfileWidth+12)*4,b=((id*257+j)*fallProfileWidth+12)*4;
+  return mix(hydraulicBytes[a+2]*256+hydraulicBytes[a+3],hydraulicBytes[b+2]*256+hydraulicBytes[b+3],row-i)/1024;
 }
 function pixels(image){
   const c=document.createElement('canvas');
@@ -218,12 +227,17 @@ export function software(canvas){
           const tint=white||grassy||beach?0:clamp((patch-99)*.0018,-.12,.12);
           red*=blend*(1+tint);green*=blend;blue*=blend*(1-tint);
           if(x>25250&&x<27900&&z>7730&&z<11000){
-            const [cx,cz,dx,dz,run,width]=falls[x<25450?0:x<26100?1:x<27400?2:3];
+            const id=x<25450?0:x<26100?1:x<27400?2:3;
+            const [cx,cz,dx,dz,run,width]=falls[id];
             const along=(x-cx)*dx+(z-cz)*dz,side=(x-cx)*dz-(z-cz)*dx;
             if(Math.abs(side)<38&&along> -8&&along<run+25){
-              const across=side+1.6*Math.sin(along*.115)+.49*Math.sin(along*.24);
-              const spray=tile(foam,across*28,(along-y*.48)*5-time*84)/255;
-              const edge=Math.abs(across)/(width*(.49+.7*along/run+.16*Math.sin(along*.14)));
+              const across=side+1.3*Math.sin(along*.127+id)+1.5*Math.sin(along*.067-.9);
+              const channel=width*(.48+.65*clamp(along/run,0,1)+.10*Math.sin(along*.14))*
+                (.88+.105*Math.sin(along*.271)+.065*Math.sin(along*1.13)+.045*Math.sin(along*2.47));
+              const lane=across/Math.max(.1,channel);
+              const tau=fallTravel(id,(along+3)/(run+6));
+              const spray=tile(foam,lane*width*.75*.54*512,(tau-time)*2.2*.36*512)/255;
+              const edge=Math.abs(lane);
               const flow=smooth((1.12-edge+.28*(spray-.5))/.6)*smooth((along+7)/11)*smooth((run+6-along)/12);
               const pool=smooth(1.52-Math.hypot(side*.76,along-run)/width);
               const alpha=Math.max(flow,pool)*smooth((2400-d)/400);
