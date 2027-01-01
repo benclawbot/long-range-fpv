@@ -22,6 +22,10 @@ These are actual frames from the game's renderer, captured offscreen with the HU
 
 Seven coordinated scenery upgrades: offline hydraulic, thermal and wind erosion; a photographic sky with coherently calibrated daylight and atmospheric depth; strata and slope-aware multiscale materials; ecologically placed, instanced forests with aerial canopy levels; depth-aware coast, water and waterfalls; directional edge antialiasing and restrained speed optics. The original coastline, launch grounds, waterfall routes, flight model, sound and controller settings are preserved. [Matched before/after engine screenshots and regression report](docs/v12/README.md).
 
+## V17 · Fine waterfall and surf particles
+
+Four waterfalls now have GPU stream droplets, gravity-driven splashes, and soft impact mist; clear wet-water shading reflects the calibrated sky and sun. Coastal breaking swell also emits windblown droplets and shallow-impact mist without changing V16 wave geometry or the original flight controls. [Actual native before/after frames and verification](docs/v17/README.md).
+
 ## V16 · Ocean swell and varied scanned terrain
 
 Larger, irregular wave sets roll into Crescent Bay. The last metres of each wave dissipate into variable swash and thick lace-like foam, with smaller fingers and wet sand left behind. The GPU wave surface and original game surface-clearance sampling still share one spectrum. Nine additional CC0 photographic terrain scans distinguish mineral faces, forest floor, meadow, snow and wet/dry beach within the existing texture array. No changes to the original flight controls or camera. [V16 evidence and sources](docs/v16/README.md).

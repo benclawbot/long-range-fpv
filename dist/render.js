@@ -1,7 +1,7 @@
 import {bindRelief,stoneMesh,fields} from './geology.js';
 import {makeForestRenderer} from './forest.js';
 import {assets,materials,clamp,mix,ground} from './world.js';
-import * as shaders from './shaders.js';
+import * as shaders from './shaders.js?v=17';
 
 export function daylight(hour){
   const t=(hour-6)*Math.PI/12;
@@ -166,7 +166,6 @@ export function webRenderer(gl,low){
     if(low||opt.quality==='Performance')compact=true;
     else if(opt.quality!=='Adaptive'||scale>.77)compact=false;
     else if(scale<.65)compact=true;
-    const extraDetail=opt.quality!=='Performance'&&scale>.59;
     const {pos,f,r,u,tx,ty}=view;
     updateRelief(pos[0],pos[2],ground);
     const lighting=daylight(opt.hour);
@@ -207,7 +206,25 @@ export function webRenderer(gl,low){
       if(l.shadowReady)gl.uniform1f(l.shadowReady,shadows?clamp((320-view.agl)/100,0,1):0);
       if(obj===spray){
         gl.uniform1f(l.pixelScale,height/(2*ty));
-        gl.drawArrays(gl.POINTS,0,pos[1]<30&&pos[0]>25500?10640:640);
+        // Each fall stays in a fixed 4096-slot ID block. Interleaved
+        // emitter types retain the same identity at reduced particle budgets.
+        for(let i=0;i<shaders.falls.length;i++){
+          const [x,z,dx,dz,run]=shaders.falls[i];
+          const lateral=Math.hypot(pos[0]-x-dx*run*.5,pos[2]-z-dz*run*.5);
+          if(lateral>1400)continue;
+          const y=ground(x+dx*run*.5,z+dz*run*.5);
+          const distance=Math.hypot(lateral,(pos[1]-y)*.7);
+          if(distance>1480)continue;
+          const budget=opt.quality==='Performance'||low?1024:scale<.77||distance>100?2048:4096;
+          gl.drawArrays(gl.POINTS,i*4096,distance>470?Math.min(budget,1024):budget);
+        }
+        // Stable world-grid particles. Only coastal low flights invoke
+        // them; a 60x60 / 80x80 pool reduces cost on lower presets.
+        if(pos[1]<30&&pos[0]>25500){
+          const seaSide=opt.quality==='Performance'||low?60:scale<.78?80:100;
+          gl.uniform1i(l.seaSide,seaSide);
+          gl.drawArrays(gl.POINTS,16384,seaSide*seaSide);
+        }
       }else if(side){
         gl.uniform1f(l.spacing,spacing);
         gl.uniform1i(l.side,side);
@@ -255,7 +272,7 @@ export function webRenderer(gl,low){
     }
     if(pos[0]>12000)draw(sea,pos[0]<25000?distantWater:compact?compactWater:water);
     gl.depthFunc(gl.LEQUAL);draw(sky);gl.depthFunc(gl.LESS);
-    if(extraDetail&&((pos[1]<30&&pos[0]>25500)||(pos[0]>23700&&pos[0]<29300&&pos[2]>6200&&pos[2]<12500))){
+    if((pos[1]<30&&pos[0]>25500)||(pos[0]>23700&&pos[0]<29300&&pos[2]>6200&&pos[2]<12500)){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);draw(spray);gl.depthMask(true);gl.disable(gl.BLEND);
     }

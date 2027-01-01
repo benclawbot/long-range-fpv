@@ -1,0 +1,386 @@
+=== original-controls ===
+Original V11 control contract: exact module, stick arbitration and camera hashes verified
+=== throttle-gauge ===
+Throttle gauge: seven actual in-game values passed, no repeated writes, noninteractive touch-safe position
+=== forest-lod ===
+{
+  "passed": true,
+  "treeRecords": 791722,
+  "movingFrames": 100,
+  "lodChanges": 399,
+  "trackedIntervals": 246751,
+  "discontinuities": 0,
+  "peakLods": [
+    20,
+    60,
+    1065,
+    1886
+  ],
+  "peakTransition": 2371,
+  "capacityDeferred": 1080,
+  "updateMedianMs": 8.694135000000074,
+  "updateP95Ms": 39.45120599999996,
+  "transitionSeconds": 0.52
+}
+=== flight ===
+Rates, throttle, body axes, inverted thrust, hover and assisted leveling OK
+Identical flight replay at 24–144 FPS, 30/60 pacing and adaptive recovery OK
+40,000 simulated steps across all five launches and both modes, mesh indices OK
+Gamepad, migration, settings and independent slots OK
+Crest clearance OK over 16,000 steps, nearshore and open water
+ASL and AGL over mountain and ocean OK
+=== geometry ===
+Closed stone shell 86 vertices, 252 paired edges, 168 faces
+Sub-millimetre midpoint error at 24576 height byte transitions
+98568 rock samples stable across tile crossings and map jumps
+All land and ocean ring boundaries coincide
+1764 shared ridge heights preserved on approach, including 736 raised rock samples
+=== shore ===
+291192 water samples, 179203 in shallow water, 29378 deep troughs, 18679 crests above 2 m. Minimum column 32.11%
+=== ocean-swell ===
+{
+  "checks": 355266,
+  "nearShoreP95Meters": 4.178523696738926,
+  "nearShoreMaxMeters": 8.268774975767569,
+  "deepP95Meters": null,
+  "runupP10Meters": 0.02,
+  "runupP90Meters": 0.4400000000000001,
+  "runupMaxMeters": 0.5400000000000001,
+  "maxFrameHeightChangeMeters": 0.13488579592038213
+}
+=== forest ===
+{
+  "trees": 791722,
+  "models": 3,
+  "sourceVertices": 24558,
+  "cases": [
+    {
+      "site": "Snow Summit",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1700,
+      "lod": [
+        0,
+        0,
+        0,
+        1700
+      ]
+    },
+    {
+      "site": "Snow Summit",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 990,
+      "lod": [
+        0,
+        0,
+        0,
+        990
+      ]
+    },
+    {
+      "site": "Snow Summit",
+      "quality": "Performance",
+      "low": true,
+      "count": 500,
+      "lod": [
+        0,
+        0,
+        0,
+        500
+      ]
+    },
+    {
+      "site": "Rock Saddle",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1952,
+      "lod": [
+        0,
+        0,
+        252,
+        1700
+      ]
+    },
+    {
+      "site": "Rock Saddle",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1150,
+      "lod": [
+        0,
+        0,
+        160,
+        990
+      ]
+    },
+    {
+      "site": "Rock Saddle",
+      "quality": "Performance",
+      "low": true,
+      "count": 597,
+      "lod": [
+        0,
+        0,
+        97,
+        500
+      ]
+    },
+    {
+      "site": "Grass Ridge",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2291,
+      "lod": [
+        0,
+        16,
+        575,
+        1700
+      ]
+    },
+    {
+      "site": "Grass Ridge",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1365,
+      "lod": [
+        0,
+        0,
+        375,
+        990
+      ]
+    },
+    {
+      "site": "Grass Ridge",
+      "quality": "Performance",
+      "low": true,
+      "count": 717,
+      "lod": [
+        0,
+        0,
+        217,
+        500
+      ]
+    },
+    {
+      "site": "Cliff Dive",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1799,
+      "lod": [
+        0,
+        45,
+        445,
+        1309
+      ]
+    },
+    {
+      "site": "Cliff Dive",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1299,
+      "lod": [
+        0,
+        31,
+        294,
+        974
+      ]
+    },
+    {
+      "site": "Cliff Dive",
+      "quality": "Performance",
+      "low": true,
+      "count": 715,
+      "lod": [
+        0,
+        15,
+        200,
+        500
+      ]
+    },
+    {
+      "site": "Crescent Bay",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2149,
+      "lod": [
+        0,
+        0,
+        449,
+        1700
+      ]
+    },
+    {
+      "site": "Crescent Bay",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1100,
+      "lod": [
+        0,
+        0,
+        110,
+        990
+      ]
+    },
+    {
+      "site": "Crescent Bay",
+      "quality": "Performance",
+      "low": true,
+      "count": 563,
+      "lod": [
+        0,
+        0,
+        63,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2759,
+      "lod": [
+        14,
+        45,
+        1000,
+        1700
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1651,
+      "lod": [
+        9,
+        32,
+        620,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 880,
+      "lod": [
+        5,
+        15,
+        360,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2759,
+      "lod": [
+        14,
+        45,
+        1000,
+        1700
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1651,
+      "lod": [
+        9,
+        32,
+        620,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 880,
+      "lod": [
+        5,
+        15,
+        360,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1959,
+      "lod": [
+        0,
+        22,
+        1000,
+        937
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1610,
+      "lod": [
+        0,
+        0,
+        620,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 860,
+      "lod": [
+        0,
+        0,
+        360,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1713,
+      "lod": [
+        0,
+        0,
+        13,
+        1700
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 990,
+      "lod": [
+        0,
+        0,
+        0,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 500,
+      "lod": [
+        0,
+        0,
+        0,
+        500
+      ]
+    }
+  ],
+  "medianSelectionMs": 5.293852999999899,
+  "passed": true
+}
+=== sky ===
+481 finite coherent sky/daylight states

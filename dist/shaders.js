@@ -221,6 +221,11 @@ const vec=a=>'vec'+a.length+'('+a.map(v=>v.toFixed(2)).join(',')+')';
 const cascades=`
 const vec4 lips[4]=vec4[4](${falls.map(row=>vec(row.slice(0,4)))});
 const vec2 sizes[4]=vec2[4](${falls.map(row=>vec(row.slice(4)))});
+float fallDrift(float along,int id){return sin(along*.127+float(id))*1.3+sin(along*.067-.9)*1.5;}
+float fallWidth(float along,int id){return sizes[id].y*(.48+.65*clamp(along/sizes[id].x,0.,1.)+.10*sin(along*.14));}
+vec2 fallSide(int id){return vec2(lips[id].w,-lips[id].z);}
+vec2 fallPath(float along,float Across,int id){return lips[id].xy+lips[id].zw*along+fallSide(id)*(Across-fallDrift(along,id));}
+
 `;
 const wave=`
 float breakerPhase(vec2 p){
@@ -236,50 +241,103 @@ float swashTongues(vec2 p){
   return .85+.22*sin(z*.43+1.6*sin(z*.067)+time*.30)+.14*sin(z*.91-p.x*.17+time*.47);
 }
 `;
-export const landFS=precision+projection+groundShading+cascades+wave+`
+const skySample=`
+vec3 skyColor(vec3 ray){
+  // True orientable 360° sky-only panorama derived from unclipped
+  // measured HDR radiance. The captured sun was removed offline, and its
+  // azimuth is aligned to the game's one sun, also used for reflections.
+  float turn=fract((atan(ray.x,-ray.z)-atan(sunDir.x,-sunDir.z))/6.2831853+.59509277);
+  float elevation=clamp(ray.y,0.,1.);
+  float v=1.-asin(elevation)*.63661977;
+  vec3 col=textureLod(sky,vec2(turn,v),0.).rgb;
+  float sunlight=clamp(max(solar.r,max(solar.g,solar.b))/.95,0.,1.);
+  // Daylight uses the calibrated panorama directly. Clouds fade in low
+  // light but adopt the warm tone from a low sun instead of staying white.
+  vec3 exposure=vec3(.14,.19,.30)+daylight*vec3(.86,.81,.70);
+  col*=exposure;
+  float warm=(1.-smoothstep(.18,.68,sunDir.y))*sunlight;
+  col=mix(col,col*vec3(1.10,.91,.83),warm*.63);
+  float horizon=smoothstep(0.,.105,elevation);
+  float toward=max(0.,dot(ray,sunDir));
+  vec3 fogColor=haze+solar*vec3(.17,.105,.044)*pow(toward,8.);
+  return sqrt(mix(fogColor*fogColor,col*col,horizon));
+}
+`;
+export const landFS=precision+projection+groundShading+cascades+skySample+wave+`
 in vec3 position;
 in vec3 normal;
 in vec2 localLight;
 out vec4 result;
 vec3 sampleMat(vec2 uv,float kind){return texture(mats,vec3(uv,kind),.03).rgb;}
-vec3 cascade(vec3 col,vec2 p,vec3 illumination){
+// Real-time water optic on the authored fall surface. Fine free particles
+// are shaded separately; this thin liquid sheet retains the underlying rock.
+vec3 cascade(vec3 col,vec2 p,vec3 illumination,vec3 surfaceN,float sunVisibility){
   int id=p.x<25450.?0:p.x<26100.?1:p.x<27400.?2:3;
   vec4 lip=lips[id];
   vec2 q=p-lip.xy;
   float run=sizes[id].x;
   float along=dot(q,lip.zw);
-  float lateral=dot(q,vec2(lip.w,-lip.z));
+  float lateral=dot(q,fallSide(id));
   if(abs(lateral)>38.||along< -8.||along>run+25.)return col;
   float t=clamp(along/run,0.,1.);
-  float drift=sin(along*.127+float(id))*1.3+sin(along*.067-.9)*1.5;
-  float x=lateral+drift;
-  float width=sizes[id].y*(.48+.65*t+.10*sin(along*.14));
-  // Downhill flow coordinates use both horizontal travel and the falling
-  // surface's elevation. Stretch cellular foam into narrow moving rivulets,
-  // then fracture them at a second scale.
-  float flow=along-position.y*.48;
-  vec2 stream=vec2(x*.25,flow*.011-time*.55);
+  float x=lateral+fallDrift(along,id);
+  float width=fallWidth(along,id);
+  float speed=mix(1.7,4.2,sqrt(t));
+  float flow=along-position.y*.65;
+  // Advected turbulent flow: separate thin streaks, hydraulic knots and
+  // darker clear channels, at unrelated physical scales.
+  vec2 stream=vec2(x*.48,flow*.021-time*speed*.54);
   vec3 a=texture(mats,vec3(stream,3.)).rgb;
-  vec3 b=texture(mats,vec3(stream*vec2(2.03,2.71)+vec2(.01*time,-.17*time),3.)).rgb;
-  float ribbons=smoothstep(.06,.63,a.r*.82+b.r*.53);
-  float foam=smoothstep(.06,.66,b.r*.72+a.r*.59);
-  float edge=abs(x)/max(width,1.)+.27*(.5-b.r);
+  vec3 b=texture(mats,vec3(stream*vec2(2.13,2.74)+vec2(.018*time,-.37*time),3.)).rgb;
+  float ribbons=smoothstep(.20,.75,a.r*.77+b.r*.65);
+  float micro=smoothstep(.20,.87,b.r+.22*a.r);
+  float edge=abs(x)/max(width,1.)+.19*(.5-b.r);
   float ends=smoothstep(-3.,3.,along)*(1.-smoothstep(run-4.,run+6.,along));
-  float pool=length(vec2(lateral*.71,along-run))/sizes[id].y;
-  vec2 poolUV=vec2(lateral,along-run)*.095+vec2(.004*time,-.039*time);
+  vec2 poolXY=vec2(lateral*.77,along-run);
+  float pool=length(poolXY)/sizes[id].y;
+  vec2 poolUV=poolXY*.16+vec2(.018*time,-.075*time);
   float swirls=texture(mats,vec3(poolUV,3.)).r;
-  float basin=1.-smoothstep(.64,1.44,pool+.21*swirls);
-  float water=(1.-smoothstep(.61,1.05,edge))*ends;
-  float wet=(1.-smoothstep(.77,1.85,edge))*ends;
-  // Darkened rocky runnel and plunge pool remain visible through the edge
-  // of the flow; only the aerated centre actually reaches white.
-  col*=1.-.56*wet;
-  vec3 transparentFlow=mix(col,vec3(.135,.42,.46)*illumination,.51);
-  vec3 ribbonColor=mix(vec3(.52,.70,.74),vec3(.99,1.,1.),clamp(.32+.60*ribbons+.45*foam-.21*edge,0.,1.));
-  float aerated=(1.-smoothstep(.42,.96,edge))*(.61+.39*foam);
-  vec3 sheet=mix(transparentFlow,ribbonColor*illumination,clamp(aerated+.35*ribbons,0.,1.));
-  vec3 plunge=mix(vec3(.076,.30,.326),vec3(.83,.93,.95),smoothstep(.20,.79,swirls+.19*foam+.24-.43*pool));
-  return mix(mix(col,plunge*illumination,basin),sheet,water);
+  float basin=1.-smoothstep(.60,1.38,pool+.15*swirls);
+  float water=(1.-smoothstep(.65,1.04,edge))*ends;
+  float wet=(1.-smoothstep(.80,1.80,edge))*ends;
+  if(max(water,max(wet,basin))<.002)return col;
+  // Wet rock darkening and actual photographic sky reflection. Reflect
+  // from the perturbed liquid normal, not a fixed saturated teal overlay.
+  vec3 side=normalize(vec3(lip.w,0.,-lip.z));
+  vec3 tangent=normalize(cross(surfaceN,side));
+  vec3 liquidN=normalize(surfaceN+side*((a.r-b.r)*.24)+tangent*((b.g-a.g)*.32));
+  vec3 view=normalize(camera-position);
+  float facing=max(0.,dot(view,liquidN));
+  float F=.0204+.9796*pow(1.-facing,5.);
+  vec3 reflected=reflect(-view,liquidN);
+  vec3 refl=skyColor(normalize(vec3(reflected.x,max(.012,reflected.y),reflected.z)));
+  vec3 halfVec=normalize(view+sunDir);
+  float glint=pow(max(0.,dot(halfVec,liquidN)),mix(24.,135.,1.-micro));
+  float skyVisible=.44+.56*max(0.,liquidN.y);
+  vec3 wetRock=col*(1.-.42*wet);
+  vec3 under=wetRock*vec3(.78,.90,.91)+vec3(.020,.041,.043)*illumination;
+  vec3 clearWater=sqrt(mix(under*under,refl*refl,F*.88));
+  clearWater+=sqrt(solar)*glint*sunVisibility*.47;
+  float aerated=smoothstep(.32,.86,ribbons*.70+micro*.58+.18*t);
+  aerated*=.82+.18*sin(along*.29+time*2.1);
+  aerated*=1.-smoothstep(.81,1.06,edge);
+  vec3 foamTint=mix(vec3(.72,.82,.84),vec3(.995,1.,1.),micro);
+  vec3 white=foamTint*illumination*(.87+.13*skyVisible);
+  float core=1.-smoothstep(.22,.96,edge);
+  vec3 sheet=mix(clearWater,white,clamp(.10+.44*core+.50*aerated,0.,.94));
+  // Pool has a distinct horizontal reflecting normal and turbulent white
+  // impact centre. The outer water remains transparent, with broken foam.
+  vec3 plunge=wetRock;
+  if(basin>.002){
+    float poolFoam=smoothstep(.38,.93,swirls+.37*(1.-pool));
+    vec3 poolN=normalize(vec3((a.r-.5)*.19,1.,(b.r-.5)*.19));
+    vec3 poolRef=reflect(-view,poolN);
+    float poolF=.02+.98*pow(1.-max(0.,dot(view,poolN)),5.);
+    vec3 poolSky=skyColor(normalize(vec3(poolRef.x,max(.012,poolRef.y),poolRef.z)));
+    vec3 poolBody=mix(wetRock*vec3(.63,.83,.85),poolSky,poolF*.85);
+    plunge=mix(poolBody,white,.25+.66*poolFoam);
+  }
+  return mix(mix(wetRock,plunge,basin),sheet,water);
 }
 // Tangent gradients from the same scans as the color layers. Mirrored
 // repeats reverse the appropriate component of each normal.
@@ -539,32 +597,10 @@ void main(){
   float specPower=mix(16.,92.,1.-roughness);
   color+=solar*localLight.y*(wetness*.27+ice*.056+.010*(1.-green))*pow(glint,specPower);
   if(d<3200.&&p.x>25250.&&p.x<27900.&&p.y>7730.&&p.y<11000.)
-    color=mix(color,cascade(color,p,sqrt(ambient+solar*.63)),1.-smoothstep(2200.,3200.,d));
+    color=mix(color,cascade(color,p,max(clamp(surface*1.20+sqrt(ambient)*.32,0.,1.3),sqrt(ambient+solar*.40)),n,localLight.y),1.-smoothstep(2200.,3200.,d));
   color-=max(color-.81,vec3(0.))*.58;
   result=vec4(aerial(color,delta),1.);
 }`;
-const skySample=`
-vec3 skyColor(vec3 ray){
-  // True orientable 360° sky-only panorama derived from unclipped
-  // measured HDR radiance. The captured sun was removed offline, and its
-  // azimuth is aligned to the game's one sun, also used for reflections.
-  float turn=fract((atan(ray.x,-ray.z)-atan(sunDir.x,-sunDir.z))/6.2831853+.59509277);
-  float elevation=clamp(ray.y,0.,1.);
-  float v=1.-asin(elevation)*.63661977;
-  vec3 col=textureLod(sky,vec2(turn,v),0.).rgb;
-  float sunlight=clamp(max(solar.r,max(solar.g,solar.b))/.95,0.,1.);
-  // Daylight uses the calibrated panorama directly. Clouds fade in low
-  // light but adopt the warm tone from a low sun instead of staying white.
-  vec3 exposure=vec3(.14,.19,.30)+daylight*vec3(.86,.81,.70);
-  col*=exposure;
-  float warm=(1.-smoothstep(.18,.68,sunDir.y))*sunlight;
-  col=mix(col,col*vec3(1.10,.91,.83),warm*.63);
-  float horizon=smoothstep(0.,.105,elevation);
-  float toward=max(0.,dot(ray,sunDir));
-  vec3 fogColor=haze+solar*vec3(.17,.105,.044)*pow(toward,8.);
-  return sqrt(mix(fogColor*fogColor,col*col,horizon));
-}
-`;
 const oceanSurface=wave+`
 void addWave(inout vec3 s,vec4 component,float distanceToEye,vec2 p){
   vec2 k=component.yz;
@@ -841,7 +877,7 @@ void main(){
 }`;
 
 // A rolling patch of embedded stones and grass disappears into the ground at its rim.
-export const scatterVS=precision+projection+`
+export const scatterVS=precision+projection+cascades+`
 layout(location=0)in vec3 stonePoint;
 out vec3 position;
 out vec3 shapeNormal;
@@ -864,6 +900,15 @@ void main(){
   float edge=spacing*(float(side)*.5-1.05);
   float fade=1.-smoothstep(edge*.76,edge,dist);
   bool grass=spacing<1.;
+  if(p.x>25250.&&p.x<27900.&&p.y>7730.&&p.y<11000.){
+    int fid=p.x<25450.?0:p.x<26100.?1:p.x<27400.?2:3;
+    vec2 q=p-lips[fid].xy;
+    float along=dot(q,lips[fid].zw),across=dot(q,fallSide(fid))+fallDrift(along,fid);
+    float run=sizes[fid].x,w=sizes[fid].y;
+    bool inFlow=along>-.5&&along<run&&abs(across)<fallWidth(along,fid)*.83;
+    bool inPool=length(vec2(across*.77,along-run))<w*.97;
+    if(inFlow||inPool){gl_Position=vec4(2.,2.,2.,1.);return;}
+  }
   if(fade<=0.||dot(start-camera,basis[2])<-5.||y<2.|| (grass&&y>1480.)){
     gl_Position=vec4(2.,2.,2.,1.);
     return;
@@ -926,64 +971,156 @@ void main(){
   result=vec4(col*lit*occlusion,1.);
 }`;
 
+// V17: fixed small GPU particle batches (no CPU particle arrays).
+// Slot IDs interleave stream beads, free-flight splashes and impact mist so
+// the same assignments survive adaptive count changes.
 export const sprayVS=precision+projection+oceanSurface+cascades+`
 uniform float pixelScale;
+uniform int seaSide;
 out float opacity;
+out float particleStyle;
+out vec3 particleLight;
 float randomCell(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
   a+=dot(a,a.yzx+33.33);
   return fract((a.x+a.y)*a.z);
 }
 void main(){
-  if(gl_VertexID<640){
-    int i=gl_VertexID/160;
-    vec4 lip=lips[i];
-    vec2 foot=lip.xy+lip.zw*sizes[i].x;
-    float dist=distance(camera.xz,foot);
-    gl_Position=vec4(2.,2.,2.,1.);opacity=0.;gl_PointSize=1.;
-    if(dist>1500.)return;
-    vec2 seed=vec2(float(gl_VertexID),1.);
-    float life=fract(time*.68+randomCell(seed));
-    float span=(randomCell(seed.yx)-.5)*sizes[i].y*1.85;
-    float lateral=(randomCell(seed+19.)-.5)*12.;
-    vec2 side=vec2(lip.w,-lip.z);
-    vec2 base=foot+side*span-lip.zw*randomCell(seed+7.)*5.;
-    float rise=(2.+randomCell(seed+13.)*14.)*sin(life*2.5);
-    vec2 pos=base+life*(vec2(5.,2.)+side*lateral)+lip.zw*life*7.;
-    float y=ridgeHeight(pos,1.)+rise;
-    gl_Position=project(vec3(pos.x,y,pos.y));
-    gl_PointSize=clamp((2.5+life*12.)*pixelScale/max(.6,gl_Position.w),1.,76.);
-    opacity=.18*sin(life*3.14159)*(1.-smoothstep(850.,1500.,dist));
+  opacity=0.;gl_PointSize=1.;gl_Position=vec4(2.,2.,2.,1.);
+  particleStyle=0.;particleLight=vec3(0.);
+  if(gl_VertexID<16384){
+    int id=gl_VertexID/4096,slot=gl_VertexID%4096,kind=slot%16;
+    vec2 seed=vec2(float(slot)+float(id)*7919.,float(id)+17.);
+    float a=randomCell(seed),b=randomCell(seed+19.),c=randomCell(seed+47.),d=randomCell(seed+91.);
+    vec4 lip=lips[id];
+    float run=sizes[id].x,width=sizes[id].y;
+    vec2 downhill=lip.zw,side=fallSide(id);
+    vec2 p;float y,life,size,alpha;
+    if(kind<9){
+      // Accelerating coherent droplets. The real heightfield provides the
+      // stream bed; clearance/turbulent expansion rise at steep sections.
+      life=fract(time*(.23+.15*b)+a);
+      float along=run*(.36*life+.64*life*life);
+      float across=(c-.5)*1.55*fallWidth(along,id)+.65*sin(life*36.+d*21.);
+      p=fallPath(along,across,id);
+      float foot=ridgeHeight(p,1.);
+      float lift=.23+(.35+1.7*d)*sin(life*3.14159)+.42*abs(sin(along*.62+d*19.));
+      y=foot+lift;
+      size=mix(.025,.16,c*c)*(1.+.38*life);
+      alpha=.73*smoothstep(0.,.06,life)*(1.-smoothstep(.91,1.,life));
+      particleStyle=.34;
+    }else if(kind<13){
+      // Ballistic droplets: distributed launch ledges along the same
+      // authored corridor, gravitational descent, terrain occlusion.
+      float station=run*(.035+.86*c*c);
+      vec2 base=fallPath(station,(b-.5)*1.15*fallWidth(station,id),id);
+      float h=ridgeHeight(base,1.)+.42;
+      life=fract(time*(.64+.36*d)+a);
+      float t=life*(.80+.49*b);
+      p=base+downhill*t*(2.9+5.*c)+side*(d-.5)*t*6.6;
+      y=h+(2.7+4.1*d)*t-4.905*t*t;
+      float clearance=y-ridgeHeight(p,1.);
+      if(clearance<.06)return;
+      size=mix(.038,.24,b*b);
+      alpha=.72*smoothstep(0.,.085,life)*(1.-smoothstep(.63,1.,life))*smoothstep(.06,.40,clearance);
+      particleStyle=.25;
+    }else{
+      // Impact plume: dense ballistic splashes around the pool and soft,
+      // spatially intermittent mist at the outer edge, never a solid cloud.
+      vec2 base=fallPath(run+(b-.5)*4.,(c-.5)*width*1.35,id);
+      float h=ridgeHeight(base,1.)+.25;
+      bool mist=kind==15;
+      life=fract(time*(mist?.45:1.02)+a);
+      float t=life*(mist?2.1:1.15);
+      vec2 drift=downhill*(3.4+4.3*c)+side*(d-.5)*width*1.32;
+      p=base+drift*t;
+      y=h+(4.0+5.8*b)*t-(mist?2.2:4.905)*t*t;
+      float floorY=ridgeHeight(p,1.);
+      if(mist)y=max(y,floorY+.65+1.55*life);
+      float clearance=y-floorY;
+      if(clearance<.12)return;
+      size=mist?(1.6+2.2*d)*(.55+.85*life):mix(.035,.27,c*c);
+      alpha=(mist?.26:.78)*sin(life*3.14159)*smoothstep(.12,.58,clearance);
+      particleStyle=mist?1.:.15;
+    }
+    vec3 delta=vec3(p.x,y,p.y)-camera;
+    float distanceToEye=length(delta);
+    if(distanceToEye>1450.)return;
+    gl_Position=project(vec3(p.x,y,p.y));
+    if(gl_Position.w<.16){gl_Position=vec4(2.,2.,2.,1.);return;}
+    float pixels=size*pixelScale/gl_Position.w;
+    float lodFade=1.-smoothstep(850.,1450.,distanceToEye);
+    float nearMist=smoothstep(2.,9.,distanceToEye)*(1.-smoothstep(180.,550.,distanceToEye));
+    float slotFade=slot<1024?1.:1.-smoothstep(300.,470.,length(camera.xz-lip.xy-lip.zw*run*.5));
+    float pointScale=particleStyle>.5?1.:max(1.,min(2.,distanceToEye/170.));
+    gl_PointSize=clamp(pixels*pointScale,1.,particleStyle>.5?26.:8.);
+    opacity=alpha*lodFade*slotFade*(particleStyle>.5?nearMist:clamp(pixels*.95,.20,1.));
+    // Cool sky fill, warm sun tint and forward-scattered spray highlights.
+    float scattering=.35+.65*pow(max(0.,dot(normalize(delta),sunDir)),3.);
+    vec3 light=sqrt(ambient+solar*(.37+.41*scattering));
+    particleLight=aerial(vec3(.91,.96,.99)*light,delta);
     return;
   }
-  int particle=gl_VertexID-640;
-  vec2 cell=floor(camera.xz/.77)+vec2(particle%100-50,particle/100-50);
-  float phase=time*1.92+randomCell(cell);
+  // V17 sea spray shares the fixed point allocator, but follows V16's
+  // physically moving crest packets and the shallow swash band.
+  int particle=gl_VertexID-16384;
+  float cellSize=1.02;
+  vec2 cell=floor(camera.xz/cellSize)+vec2(particle%seaSide-seaSide/2,particle/seaSide-seaSide/2);
+  float seed0=randomCell(cell),seed1=randomCell(cell+vec2(-63.,51.));
+  bool mist=seed1<.17,shoreSplash=seed1>.77;
+  float cycle=mist?.82:shoreSplash?2.75:1.72;
+  float phase=time*cycle+seed0;
   float age=fract(phase);
-  vec2 seed=vec2(randomCell(cell+floor(phase)),randomCell(cell+vec2(-63.,51.)));
-  vec2 p=(cell+seed)*.77;
+  vec2 seed=vec2(randomCell(cell+floor(phase)),seed1);
+  vec2 p=(cell+seed)*cellSize;
   float d=distance(p,camera.xz);
+  if(d>52.)return;
   float depth=-heightAt(p);
-  opacity=0.;gl_PointSize=1.;gl_Position=vec4(2.,2.,2.,1.);
-  if(d>36.||depth<.7||depth>24.)return;
+  if(depth<.12||depth>24.)return;
   float top;vec3 foamState;
   vec3 surface=surfaceAt(p,d,depth,top,foamState);
-  float force=smoothstep(.19,.83,sin(foamState.x))*smoothstep(.65,2.25,surface.x)*(.45+.55*foamState.y);
-  float t=age*.62;
-  vec2 drift=vec2(-2.2-seed.y*2.7,seed.x*2.7-.85)*t;
-  float y=surface.x+.06+t*(2.25+seed.x*2.2)-4.905*t*t;
-  gl_Position=project(vec3(p.x+drift.x,y,p.y+drift.y));
-  gl_PointSize=clamp(mix(.014,.115,seed.y*seed.y)*pixelScale/max(.6,gl_Position.w),1.,10.);
-  opacity=.63*force*(1.-smoothstep(24.,36.,d))*smoothstep(0.,.09,age)*(1.-smoothstep(.28,1.,age));
+  float t=age*(mist?1.15:shoreSplash?.42:.70);
+  // Sample the phase at launch time so free droplets continue ballistically
+  // after the underlying crest begins to break. Shore splash uses the
+  // actual shallow run-up zone, not all sea surface.
+  float bornPhase=foamState.x-1.21*t;
+  float crestPulse=smoothstep(.17,.86,sin(bornPhase))*smoothstep(.37,1.75,surface.x)*(.39+.61*foamState.y);
+  float wash=(1.-smoothstep(.8,5.,depth))*smoothstep(-.10,.87,sin(bornPhase+.27));
+  float force=shoreSplash?wash:crestPulse;
+  if(force<=.025)return;
+  float cross=randomCell(cell+floor(phase)+43.)-.5;
+  vec2 drift=vec2(-2.3-seed.x*2.9,cross*3.5)*t;
+  if(mist)drift+=vec2(-2.2,1.1*cross)*t;
+  float lift=shoreSplash?1.35+seed.x*2.0:mist?1.65+seed.x*2.9:2.2+seed.x*2.7;
+  float y=surface.x+.075+t*lift-(mist?2.1:4.905)*t*t;
+  vec3 worldPos=vec3(p.x+drift.x,y,p.y+drift.y);
+  gl_Position=project(worldPos);
+  if(gl_Position.w<.15){gl_Position=vec4(2.,2.,2.,1.);return;}
+  float radius=mist?mix(.24,1.03,seed.x*seed.x):mix(.024,.19,seed.x*seed.x);
+  float pixels=radius*pixelScale/max(.6,gl_Position.w);
+  gl_PointSize=clamp(pixels,1.,mist?19.:8.);
+  opacity=(mist?.31:.79)*force*(1.-smoothstep(37.,52.,d))*smoothstep(0.,.09,age)*(1.-smoothstep(.37,1.,age));
   opacity*=1.-smoothstep(13.,30.,camera.y);
+  opacity*=mist?smoothstep(1.,4.,length(worldPos-camera)):clamp(pixels,.25,1.);
+  particleStyle=mist?1.:shoreSplash?.15:.38;
+  vec3 delta=worldPos-camera;
+  float scatter=.39+.61*pow(max(0.,dot(normalize(delta),sunDir)),3.);
+  particleLight=aerial(vec3(.92,.97,1.)*sqrt(ambient+solar*(.36+.43*scatter)),delta);
+
 }`;
 export const sprayFS=precision+`
 in float opacity;
+in float particleStyle;
+in vec3 particleLight;
 out vec4 result;
 void main(){
   vec2 pos=gl_PointCoord*2.-1.;
-  float amount=1.-smoothstep(.02,1.,dot(pos,pos));
-  result=vec4(vec3(.92,.97,1.)*sqrt(ambient+solar*.58),amount*opacity*.78);
+  float mist=smoothstep(.65,1.,particleStyle);
+  pos.x*=mix(1.25,1.,mist);
+  float radius=dot(pos,pos);
+  float shape=1.-smoothstep(mix(.11,0.,mist),1.,radius);
+  float highlight=(1.-smoothstep(.04,.46,dot(pos-vec2(-.20,.23),pos-vec2(-.20,.23))))*(1.-mist);
+  result=vec4(particleLight*(.85+.22*highlight),shape*opacity*.84);
 }`;
 
 export const shadowVS=precision+grid+`

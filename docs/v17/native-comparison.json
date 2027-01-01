@@ -1,0 +1,356 @@
+{
+  "baseline": {
+    "resolution": [
+      960,
+      540
+    ],
+    "software_median_ms": {
+      "fall0-flow": 125.67,
+      "fall1-pool": 119.56,
+      "fall2-aerial": 142.1,
+      "fall2-flow": 137.83,
+      "fall3-pool": 147.47
+    },
+    "peak_spray_point_slots": 640,
+    "scenes": [
+      {
+        "name": "fall0-flow",
+        "pos": [
+          25325.4568,
+          1329.8459715673168,
+          10858.8536
+        ],
+        "agl": 2.521298267259681,
+        "draws": 15,
+        "triangles": 586842
+      },
+      {
+        "name": "fall1-pool",
+        "pos": [
+          25570.5484,
+          728.306690622781,
+          9863.85
+        ],
+        "agl": 4.973592592047453,
+        "draws": 15,
+        "triangles": 617170
+      },
+      {
+        "name": "fall2-flow",
+        "pos": [
+          26796,
+          778.3719814419567,
+          8875.38
+        ],
+        "agl": 2.36947494488129,
+        "draws": 15,
+        "triangles": 621186
+      },
+      {
+        "name": "fall2-aerial",
+        "pos": [
+          26879,
+          795.6716136732163,
+          8882.44
+        ],
+        "agl": 85,
+        "draws": 15,
+        "triangles": 613058
+      },
+      {
+        "name": "fall3-pool",
+        "pos": [
+          27800.244000000002,
+          73.73619877738201,
+          7896.294000000001
+        ],
+        "agl": 4.914852435987882,
+        "draws": 15,
+        "triangles": 645722
+      }
+    ]
+  },
+  "sea-before": {
+    "resolution": [
+      960,
+      540
+    ],
+    "software_median_ms": {
+      "shore-aerial": 170.89,
+      "shore-low": 149.05,
+      "swell-face": 223.96
+    },
+    "peak_spray_point_slots": 10640,
+    "scenes": [
+      {
+        "name": "shore-low",
+        "pos": [
+          27909.0000487566,
+          2.1,
+          7550
+        ],
+        "agl": 2.1,
+        "draws": 13,
+        "triangles": 599874
+      },
+      {
+        "name": "shore-aerial",
+        "pos": [
+          27934.454602479935,
+          44,
+          7660
+        ],
+        "agl": 44,
+        "draws": 12,
+        "triangles": 560442
+      },
+      {
+        "name": "swell-face",
+        "pos": [
+          27974.454605817795,
+          5.9,
+          7900
+        ],
+        "agl": 5.9,
+        "draws": 13,
+        "triangles": 613026
+      }
+    ]
+  },
+  "crest-before": {
+    "resolution": [
+      960,
+      540
+    ],
+    "software_median_ms": {
+      "crest-close": 86.07
+    },
+    "peak_spray_point_slots": 10640,
+    "scenes": [
+      {
+        "name": "crest-close",
+        "pos": [
+          27948,
+          3.4,
+          7588
+        ],
+        "agl": 3.4,
+        "draws": 7,
+        "triangles": 556058
+      }
+    ]
+  },
+  "release": {
+    "resolution": [
+      960,
+      540
+    ],
+    "software_median_ms": {
+      "crest-close": 87.48,
+      "fall0-flow": 123.96,
+      "fall1-pool": 114.2,
+      "fall2-aerial": 115.92,
+      "fall2-flow": 124.42,
+      "fall3-pool": 131.01,
+      "shore-aerial": 117.51,
+      "shore-low": 130.79,
+      "swell-face": 130.18
+    },
+    "peak_spray_point_slots": 12048,
+    "scenes": [
+      {
+        "name": "shore-low",
+        "pos": [
+          27909.0000487566,
+          2.1,
+          7550
+        ],
+        "agl": 2.1,
+        "draws": 14,
+        "triangles": 599874
+      },
+      {
+        "name": "shore-aerial",
+        "pos": [
+          27934.454602479935,
+          44,
+          7660
+        ],
+        "agl": 44,
+        "draws": 12,
+        "triangles": 560442
+      },
+      {
+        "name": "swell-face",
+        "pos": [
+          27974.454605817795,
+          5.9,
+          7900
+        ],
+        "agl": 5.9,
+        "draws": 14,
+        "triangles": 613026
+      },
+      {
+        "name": "fall0-flow",
+        "pos": [
+          25325.4568,
+          1329.8459715673168,
+          10858.8536
+        ],
+        "agl": 2.521298267259681,
+        "draws": 16,
+        "triangles": 586842
+      },
+      {
+        "name": "fall1-pool",
+        "pos": [
+          25570.5484,
+          728.306690622781,
+          9863.85
+        ],
+        "agl": 4.973592592047453,
+        "draws": 16,
+        "triangles": 617170
+      },
+      {
+        "name": "fall2-flow",
+        "pos": [
+          26796,
+          778.3719814419567,
+          8875.38
+        ],
+        "agl": 2.36947494488129,
+        "draws": 15,
+        "triangles": 621186
+      },
+      {
+        "name": "fall2-aerial",
+        "pos": [
+          26879,
+          795.6716136732163,
+          8882.44
+        ],
+        "agl": 85,
+        "draws": 16,
+        "triangles": 613058
+      },
+      {
+        "name": "fall3-pool",
+        "pos": [
+          27800.244000000002,
+          73.73619877738201,
+          7896.294000000001
+        ],
+        "agl": 4.914852435987882,
+        "draws": 15,
+        "triangles": 645722
+      },
+      {
+        "name": "crest-close",
+        "pos": [
+          27948,
+          3.4,
+          7588
+        ],
+        "agl": 3.4,
+        "draws": 8,
+        "triangles": 556058
+      }
+    ]
+  },
+  "compact": {
+    "resolution": [
+      800,
+      450
+    ],
+    "software_median_ms": {
+      "crest-close": 40.8,
+      "fall1-pool": 76.41,
+      "fall2-aerial": 70.16
+    },
+    "peak_spray_point_slots": 4624,
+    "scenes": [
+      {
+        "name": "fall1-pool",
+        "pos": [
+          25570.5484,
+          728.306690622781,
+          9863.85
+        ],
+        "agl": 4.973592592047453,
+        "draws": 16,
+        "triangles": 273626
+      },
+      {
+        "name": "fall2-aerial",
+        "pos": [
+          26879,
+          795.6716136732163,
+          8882.44
+        ],
+        "agl": 85,
+        "draws": 14,
+        "triangles": 270698
+      },
+      {
+        "name": "crest-close",
+        "pos": [
+          27948,
+          3.4,
+          7588
+        ],
+        "agl": 3.4,
+        "draws": 8,
+        "triangles": 253474
+      }
+    ]
+  },
+  "pixel_comparison": {
+    "fall0-flow": {
+      "mean_RGB_level_change": 4.719118441358025,
+      "pixels_changed_gt_5": 61600,
+      "pixels_changed_gt_20": 37681
+    },
+    "fall1-pool": {
+      "mean_RGB_level_change": 30.40295781893004,
+      "pixels_changed_gt_5": 374621,
+      "pixels_changed_gt_20": 293446
+    },
+    "fall2-aerial": {
+      "mean_RGB_level_change": 1.0891775977366256,
+      "pixels_changed_gt_5": 14106,
+      "pixels_changed_gt_20": 8738
+    },
+    "fall2-flow": {
+      "mean_RGB_level_change": 1.5675983796296296,
+      "pixels_changed_gt_5": 16259,
+      "pixels_changed_gt_20": 11502
+    },
+    "fall3-pool": {
+      "mean_RGB_level_change": 19.713493441358025,
+      "pixels_changed_gt_5": 271784,
+      "pixels_changed_gt_20": 189022
+    },
+    "shore-low": {
+      "mean_RGB_level_change": 0.0605883487654321,
+      "pixels_changed_gt_5": 1958,
+      "pixels_changed_gt_20": 460
+    },
+    "swell-face": {
+      "mean_RGB_level_change": 0.08120498971193416,
+      "pixels_changed_gt_5": 2825,
+      "pixels_changed_gt_20": 266
+    },
+    "shore-aerial": {
+      "mean_RGB_level_change": 0.0,
+      "pixels_changed_gt_5": 0,
+      "pixels_changed_gt_20": 0
+    },
+    "crest-close": {
+      "mean_RGB_level_change": 0.04172132201646091,
+      "pixels_changed_gt_5": 1792,
+      "pixels_changed_gt_20": 234
+    }
+  }
+}
