@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preload" as="image" href="media/1.webp">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <main id="game">
@@ -64,6 +64,9 @@
     <button id="tune"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18M4 17C17 17 15 9 21 4"/></svg>Acro rates <span id="presetName"></span>›</button>
     <label class="setting">Full screen on launch<input id="autoFull" type="checkbox"></label>
     <label class="setting">Joypad<input id="pad" type="checkbox"></label>
+    <label class="setting"><span>Acro throttle</span><select id="throttleMode" aria-label="Acro throttle"><option>Original</option><option>Hold</option></select></label>
+    <button id="restoreControls">Restore original Acro controls</button>
+    <div class="padReadout" aria-label="Live controller axes"></div>
     <div class="padStatus">Press a joypad button to connect</div>
     <label>Time of day <output id="tod"></output><input id="hour" type="range" min="5" max="20" step=".25"></label>
     <label>Field of view <output></output><input id="fov" type="range" min="80" max="125"></label>
@@ -110,8 +113,9 @@
     <p>In Acro, centering the sticks stops rotation and holds the current angle. Add throttle in a bank to maintain altitude. Assisted mode levels the drone automatically.</p>
     <h3>Touch &amp; gamepad</h3>
     <div class="guide"><span>Left stick</span>Throttle &amp; yaw<span>Right stick</span>Pitch &amp; roll</div>
-    <p>Push the right stick forward to dive. Touch throttle stays where you leave it. A spring-loaded joypad follows the stick back to center. Level hover is at <span id="hoverMark">50%</span> left stick. Tune each axis in Flight settings → Acro rates.</p>
+    <p>Push the right stick forward to dive. Touch throttle stays where you leave it. Original uses absolute gamepad stick travel. Optional Hold keeps the in-game throttle position when a spring-loaded stick returns to centre. Level hover is at <span id="hoverMark">50%</span> left stick. Tune each axis in Flight settings → Acro rates.</p>
     <div class="padStatus">Press a joypad button to connect</div>
+    <div class="padReadout" aria-label="Live controller axes"></div>
     <div class="guide"><span>A / Cross</span>Fly or resume<span>Start / Options</span>Pause or resume<span>Y / Triangle</span>Reset flight<span>D-pad ← / →</span>Choose a launch site on the menu</div>
     <p>Tap the screen or press a keyboard key once if your browser blocks sound.</p>
     <h3>Keyboard</h3>
@@ -125,6 +129,6 @@
 <div id="toast" role="status" hidden></div>
 </main>
 <audio id="music" loop preload="auto" src="media/snowline.mp3"></audio>
-<script type="module" src="./game.js?v=12"></script>
+<script type="module" src="./game.js?v=13"></script>
 </body>
 </html>

@@ -22,6 +22,10 @@ These are actual frames from the game's renderer, captured offscreen with the HU
 
 Seven coordinated scenery upgrades: offline hydraulic, thermal and wind erosion; a photographic sky with coherently calibrated daylight and atmospheric depth; strata and slope-aware multiscale materials; ecologically placed, instanced forests with aerial canopy levels; depth-aware coast, water and waterfalls; directional edge antialiasing and restrained speed optics. The original coastline, launch grounds, waterfall routes, flight model, sound and controller settings are preserved. [Matched before/after engine screenshots and regression report](docs/v12/README.md).
 
+## V13 · Joypad control recovery
+
+Restores the original gamepad mapping with fresh input sampled immediately before the simulation step. Flight settings includes **Restore original Acro controls**, a live readout of four stick axes and optional **Hold** throttle for spring-centred gamepads (the original absolute throttle remains default). Adaptive graphics responds earlier to severe frame stalls; terrain and the flight model are unchanged.
+
 ## First flight
 
 On a phone, turn to landscape for more space between the sticks. Press **Fly now** to request full screen. If the browser blocks the request, the game fills the available window and the pause menu offers another try. Tap once to enable audio if your browser pauses the score.
@@ -39,7 +43,7 @@ Acro starts with forward speed. Center the right stick to stop rotating. The dro
 | Level and hover | — | Space |
 | Choose a launch | Launch map or D-pad left and right in the menu | M in flight |
 
-Hold Shift for fine keyboard turns. Touch throttle holds its last position in Acro. A spring-centered gamepad returns to its physical center. Press a gamepad button to connect. A / Cross starts or resumes flight.
+Hold Shift for fine keyboard turns. Touch throttle holds its last position in Acro. A spring-centered gamepad returns to its physical center in Original mode. Select Hold in Flight settings to keep the last in-game throttle position instead. Press a gamepad button to connect. A / Cross starts or resumes flight.
 
 ## Save a setup
 

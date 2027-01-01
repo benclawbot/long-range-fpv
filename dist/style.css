@@ -229,3 +229,6 @@ h3{margin:0}
   #instruments,#fps{font-size:clamp(11px,3.25vw,13px)}
   #hud{padding-inline:14px}
 }
+
+.padReadout{font:12px/1.45 Arial,sans-serif;color:#c6d7e3;overflow-wrap:anywhere;background:#0f1821;border:1px solid #364650;border-radius:8px;padding:9px;min-height:34px}
+@media(min-width:760px){#preferences .padReadout,#restoreControls{grid-column:1/-1}}

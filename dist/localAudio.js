@@ -1,4 +1,4 @@
-import {readSettings} from './settings.js?v=11';
+import {readSettings} from './settings.js?v=13';
 function db(){
   return new Promise((resolve,reject)=>{
     const request=indexedDB.open('fpv-audio',1);

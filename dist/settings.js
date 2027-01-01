@@ -1,5 +1,5 @@
 import {loadRates} from './rates.js';
-export const defaults={mode:'Acro',hour:8.25,fov:105,tilt:0,rates:loadRates(),pad:true,soundOn:true,props:.52,wind:.55,blur:.85,volume:.55,quality:'Adaptive',telemetry:true,target:60,fullscreen:true,site:0,track:null};
+export const defaults={mode:'Acro',hour:8.25,fov:105,tilt:0,rates:loadRates(),pad:true,throttleMode:'Original',soundOn:true,props:.52,wind:.55,blur:.85,volume:.55,quality:'Adaptive',telemetry:true,target:60,fullscreen:true,site:0,track:null};
 const key=i=>i?'fpv-slot-v1-'+i:'fpv-settings-v1';
 export const CAMERA_TILT_RANGE=Object.freeze([-15,90]);
 const ranges={hour:[5,20],fov:[80,125],tilt:CAMERA_TILT_RANGE,blur:[0,1.5],volume:[0,1],props:[0,1],wind:[0,1]};
@@ -14,6 +14,7 @@ export function settings(data){
   else if(Number.isFinite(data.site?.x)&&Number.isFinite(data.site?.z))s.site={x:data.site.x,z:data.site.z};
   if(typeof data.track==='string'&&/^[a-f0-9-]{36}$/.test(data.track))s.track=data.track;
   if(data.mode==='Assisted')s.mode='Assisted';
+  if(data.throttleMode==='Hold')s.throttleMode='Hold';
   if(data.target===30)s.target=30;
   if(['High','Performance'].includes(data.quality))s.quality=data.quality;
   return s;

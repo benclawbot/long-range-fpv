@@ -1,3 +1,4 @@
+import {gamepadAxes} from './input.js?v=13';
 // Mode 2. Gamepad slots may be sparse and indices can change on reconnect.
 export function controller(changed,press){
   let active=null,held=0;
@@ -21,7 +22,6 @@ export function controller(changed,press){
         for(const i in bindings)if(down&(1<<i)){press(bindings[i]);break}
       }
     }
-    const a=pad.axes;
-    return {yaw:a[0],lift:-a[1],roll:a[2],pitch:-a[3]};
+    return gamepadAxes(pad.axes);
   };
 }
