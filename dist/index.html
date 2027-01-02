@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preload" as="image" href="media/1.webp">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <main id="game">
@@ -68,16 +68,24 @@
       </details>
     </section>
     <div class="setting"><span>Frame rate</span><div class="switch" role="group" aria-label="Frame rate target"><button id="fps30">30 FPS</button><button id="fps60">60 FPS</button></div></div>
-    <div class="setting"><span>Graphics</span><select id="quality" aria-label="Graphics"><option>Adaptive</option><option>High</option><option>Performance</option></select></div>
+    <div class="setting"><span>Graphics</span><select id="quality" aria-label="Graphics"><option>Adaptive</option><option value="High">High · 1080p</option><option value="Ultra">Ultra · native desktop</option><option>Performance</option></select></div>
+    <div class="setting"><span>Image grade</span><select id="displayGrade" aria-label="Image grade"><option>Neutral</option><option>Filmic</option></select></div>
     <div class="setting"><span>Flight mode</span><div class="switch"><button id="acro">Acro</button><button id="assist">Assisted</button></div></div>
     <button id="tune"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18M4 17C17 17 15 9 21 4"/></svg>Acro rates <span id="presetName"></span>›</button>
     <label class="setting">Full screen on launch<input id="autoFull" type="checkbox"></label>
     <label class="setting">Joypad<input id="pad" type="checkbox"></label>
     <div class="padStatus">Press a joypad button to connect</div>
+    <div id="terrainCodecRow" hidden><div class="setting"><span>Terrain colours (experiment)</span><select id="terrainCodec" aria-label="Terrain texture storage"><option value="original">Original</option><option value="bc7">BC7 · lower GPU memory</option></select></div><p id="terrainCodecStatus" role="status"></p><button id="terrainCodecApply" type="button" disabled>Apply &amp; reload game</button></div>
+    <div id="visualExperiments" hidden><label class="setting">Physical sky &amp; valley haze<input id="physicalAtmosphere" type="checkbox"></label>
+    <label class="setting">Long-range terrain shadows<input id="wideShadows" type="checkbox"></label><p id="visualExperimentStatus" role="status">Optional desktop effects, apply on next launch.</p></div>
     <label>Time of day <output id="tod"></output><input id="hour" type="range" min="5" max="20" step=".25"></label>
+    <label class="setting" title="Visual-only night scenery. Keeps original flight settings.">Night sky<input id="nightVisual" type="checkbox"></label>
     <label>Field of view <output></output><input id="fov" type="range" min="80" max="125"></label>
     <label class="mount">Camera tilt <output></output><input id="tilt" type="range" min="-15" max="90"></label>
     <label>Speed blur <output></output><input id="blur" type="range" min="0" max="1.5" step=".05"></label>
+    <label class="setting">Camera appearance<select id="cameraLook" aria-describedby="cameraLookHint"><option>Digital HD</option><option>Analog film</option><option>Recorded wide</option></select></label>
+    <p id="cameraLookHint" role="status">Original clean flight view.</p>
+    <label class="setting" id="cameraCleanRow" hidden>Hide readouts for recording<input id="cameraClean" type="checkbox"></label>
     <h3>Audio</h3>
     <label class="setting">Sound on<input id="soundOn" type="checkbox"></label>
     <label>Propellers <output></output><input id="props" type="range" min="0" max="1" step=".01"></label>
@@ -134,6 +142,6 @@
 <div id="toast" role="status" hidden></div>
 </main>
 <audio id="music" loop preload="auto" src="media/snowline.mp3"></audio>
-<script type="module" src="./game.js?v=20"></script>
+<script type="module" src="./game.js?v=21"></script>
 </body>
 </html>

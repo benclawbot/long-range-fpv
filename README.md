@@ -157,3 +157,6 @@ The optional Blender script `tests/pack-rocks.py` expects the four original 1K g
 ## Waterfall routes
 
 Look left of the initial heading from Snow Summit, Rock Saddle, Grass Ridge and Cliff Dive. Grass Ridge has the closest cascade, about 250 m north of launch. The water follows the terrain with animated foam and plunge pools. WebGL adds spray on higher detail settings. Rock and meadow textures vary across the slopes using fixed world-space projections and varying material weights.
+
+### V21 — Desktop visual roadmap
+Independent scene resolution and GPU timing; real HDR highlight headroom with conservative fallback, optional filmic grade, atmospheric haze, long-distance terrain shadows, camera appearances, moonlit night and finer grass. The original Acro input, camera mapping, baked terrain and water dynamics are protected. See the [ranked roadmap and validation](docs/v21/master-roadmap-ledger.md).

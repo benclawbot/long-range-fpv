@@ -1,3 +1,4 @@
+import {graphicsCaps,graphicsPlan,GraphicsBudget,readVisualPreferences,saveVisualPreferences,graphicsQuality} from './graphics-budget.js';
 import {throttleStick,throttleOutput} from './rates.js';
 import {profiles,readSettings,settings,storeSettings} from './settings.js?v=15';
 import {FlightClock,FrameBudget} from './timing.js?v=15';
@@ -6,8 +7,11 @@ import {tuner,profileName} from './tuner.js';
 import {controller} from './controller.js?v=15';
 import {audioEngine} from './audio.js';
 import {sites,Drone,clamp,loadWorld,launchHeight,customSite} from './world.js';
-import {webRenderer} from './render.js?v=20';
+import {webRenderer} from './render.js?v=21';
 import {mapView} from './map.js';
+import {loadNightVisual,saveNightVisual,scenicHour,nightRenderOptions} from './night-visual.js';
+import {prepareColorPilot,mountColorPilotSettings} from './texture-pilot.js';
+import {createCameraAppearance} from './camera-look.js?v=21';
 const $=id=>document.getElementById(id);
 const icons={
   audio:'M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8 M18 5q7 7 0 14',
@@ -32,13 +36,17 @@ for(const b of document.querySelectorAll('.close')){
   b.innerHTML=icon('close');b.onclick=()=>b.closest('dialog').close();
 }
 const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
-const opt=readSettings();
+const opt=readSettings();let nightVisual=loadNightVisual();
 const timer=new FlightClock(),budget=new FrameBudget();
 budget.reset(mobile,opt.target);
+const graphicsBudget=new GraphicsBudget(),visualPrefs=readVisualPreferences();let caps=graphicsCaps(null),lastGraphics=null;
+const profilePasses=new URLSearchParams(location.search).get('gpuPasses')==='1';
+function resetGraphics(restart=false){if(restart)graphicsBudget.resetWindow(performance.now());else graphicsBudget.reset(performance.now(),mobile,opt.target);render?.resetGpuTimers?.();}
 let selected=sites[0],pending=selected,drone,render,ready=false,playing=false,paused=false;
 let progress=0,queued=false,soft=false,animation=0,lastHud=-Infinity;
 $('mini').inert=true;
 const canvas=$('flight');
+const cameraAppearance=createCameraAppearance(opt,$,()=>{if(paused&&!draggingTilt)draw();});
 const mini=mapView($('mini'),$('pins'),true,setSite,()=>selected);
 const atlas=mapView($('atlas'),$('atlasPins'),false,setPending,()=>pending);
 const timeLabel=v=>String(Math.floor(v)).padStart(2,'0')+':'+String(Math.round(v%1*60)).padStart(2,'0');
@@ -83,7 +91,7 @@ const previewStick=tuner(opt,syncOptions);
 function applySetup(saved){
   Object.assign(opt,saved);
   restoreLaunch();restoreTrack();
-  budget.reset(mobile,opt.target);
+  budget.reset(mobile,opt.target);resetGraphics();
   if(opt.soundOn)sound.unlock();
   return syncOptions();
 }
@@ -149,13 +157,15 @@ function syncOptions(){
   $('pad').checked=opt.pad;
   $('hoverMark').textContent=opt.rates.throttle.mid+'%';
   $('presetName').textContent=profileName(opt.rates);
-  $('quality').value=opt.quality;$('telemetry').checked=opt.telemetry;
+  $('quality').value=graphicsQuality(opt.quality,visualPrefs);$('displayGrade').value=visualPrefs.grade;$('telemetry').checked=opt.telemetry;
   $('instruments').hidden=!opt.telemetry;
+  cameraAppearance.sync(soft||render?.cameraLooksSupported===false);
   $('mode').innerHTML=icon('controls')+opt.mode;
-  $('clock').innerHTML=icon('sun')+timeLabel(opt.hour);
+  $('nightVisual').checked=nightVisual;$('hour').disabled=nightVisual;
+  $('clock').innerHTML=icon('sun')+timeLabel(scenicHour(opt.hour,nightVisual));
   $('acro').classList.toggle('active',opt.mode==='Acro');
   $('assist').classList.toggle('active',opt.mode==='Assisted');
-  const day=clamp(Math.sin((opt.hour-6)*Math.PI/12)*1.6+.28,.28,1);
+  const day=clamp(Math.sin((scenicHour(opt.hour,nightVisual)-6)*Math.PI/12)*1.6+.28,.28,1);
   $('hero').style.filter='brightness('+day+') saturate('+(day*.6+.4)+') sepia('+((1-day)*.28)+')';
   audioState();
   const ok=storeSettings(opt);savedStatus(ok);
@@ -163,6 +173,8 @@ function syncOptions(){
   return ok;
 }
 for(const key in format)$(key).oninput=()=>{opt[key]=+$(key).value;syncOptions()};
+$('nightVisual').onchange=()=>{nightVisual=$('nightVisual').checked;saveNightVisual(nightVisual);syncOptions()};
+$('defaults').addEventListener('click',()=>{nightVisual=false;saveNightVisual(false);},{capture:true});
 // Use the same projection and attitude as flight, with physics frozen.
 let previewTimer,previewFrame,draggingTilt=false;
 function endTilt(){
@@ -193,11 +205,12 @@ $('tilt').onlostpointercapture=()=>{draggingTilt=false;previewTilt()};
 $('tilt').addEventListener('input',previewTilt);
 $('preferences').addEventListener('close',endTilt);
 $('telemetry').oninput=()=>{opt.telemetry=$('telemetry').checked;syncOptions()};
-$('quality').onchange=()=>{opt.quality=$('quality').value;budget.reset(mobile,opt.target);syncOptions()};
+$('quality').onchange=()=>{const q=$('quality').value;visualPrefs.ultra=q==='Ultra';opt.quality=q==='Ultra'?'High':q;saveVisualPreferences(visualPrefs);budget.reset(mobile,opt.target);resetGraphics();syncOptions()};
+$('displayGrade').onchange=()=>{visualPrefs.grade=$('displayGrade').value;saveVisualPreferences(visualPrefs);syncOptions()};
 $('pad').onchange=()=>{opt.pad=$('pad').checked;syncOptions()};
 $('defaults').onclick=()=>applySetup(settings());
 for(const target of [30,60])$('fps'+target).onclick=()=>{
-  opt.target=target;budget.reset(mobile,target);syncOptions();
+  opt.target=target;budget.reset(mobile,target);resetGraphics();syncOptions();
 };
 $('acro').onclick=()=>{opt.mode='Acro';syncOptions()};
 $('assist').onclick=()=>{opt.mode='Assisted';syncOptions()};
@@ -352,12 +365,13 @@ function updateThrottleGauge(){
 }
 function draw(subject=drone){
   const aspect=innerWidth/innerHeight;
-  const pixels=soft?126000:mobile?1050000:2400000;
-  const quality=opt.quality==='High'?1.1:opt.quality==='Performance'?.65:budget.scale;
-  const ratio=Math.min(devicePixelRatio,Math.sqrt(pixels/(innerWidth*innerHeight)))*quality;
-  const width=Math.max(1,Math.round(innerWidth*ratio)),height=Math.max(1,Math.round(innerHeight*ratio));
+  const quality=graphicsQuality(opt.quality,visualPrefs);
+  const plan=graphicsPlan(innerWidth,innerHeight,devicePixelRatio,mobile,quality,caps,soft?budget.scale:graphicsBudget.scale,soft);
+  const {width,height,sceneWidth,sceneHeight}=plan;
+  const prev=lastGraphics;lastGraphics=plan;
+  if(prev&&(prev.width!==width||prev.height!==height||prev.tier!==plan.tier)&&((prev.scale===plan.scale)||prev.tier!==plan.tier))resetGraphics(true);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
-  render(subject.view(opt,aspect),timer.time,opt,quality);
+  render(subject.view(opt,aspect),timer.time,nightRenderOptions({...opt,quality,displayGrade:visualPrefs.grade},nightVisual),quality==='High'||quality==='Ultra'?1.1:plan.scale,{width:sceneWidth,height:sceneHeight,profilePasses});
 }
 function loop(now){
   if(!playing||paused)return;
@@ -367,7 +381,8 @@ function loop(now){
   timer.advance(drone,delta,controls(),opt);
   updateThrottleGauge();
   sound.update(drone);draw();
-  budget.record(delta,target,opt.quality==='Adaptive');
+  budget.record(delta,target,soft&&opt.quality==='Adaptive');
+  if(!soft&&opt.quality==='Adaptive'&&lastGraphics)graphicsBudget.observe(now,delta,target,true,render.gpuTimers?.recent('frame',performance.now()),lastGraphics.floor);
   if(now-lastHud>=100){
     lastHud=now;
     $('edge').hidden=drone.edge>140&&drone.pos[1]<4600;
@@ -388,7 +403,7 @@ function run(){
   updateThrottleGauge();
   $('touch').hidden=!mobile;
   resetInput();
-  timer.reset(performance.now());lastHud=-Infinity;budget.restart();
+  timer.reset(performance.now());lastHud=-Infinity;budget.restart();resetGraphics();
   cancelAnimationFrame(animation);animation=requestAnimationFrame(loop);
 }
 function start(){
@@ -402,7 +417,7 @@ function start(){
 }
 function pause(){
   if(!playing||paused)return;
-  cancelAnimationFrame(animation);paused=true;sound.flight(false);resetInput();fullLabel();$('paused').showModal();
+  cancelAnimationFrame(animation);paused=true;render?.resetGpuTimers?.();sound.flight(false);resetInput();fullLabel();$('paused').showModal();
 }
 function exit(){
   cancelAnimationFrame(animation);playing=paused=false;sound.flight(false);$('paused').close();$('home').hidden=false;
@@ -431,14 +446,24 @@ window.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 canvas.onwebglcontextlost=e=>{e.preventDefault();pause()};
-canvas.onwebglcontextrestored=()=>{render=webRenderer(canvas.getContext('webgl2'),mobile)};
+canvas.onwebglcontextrestored=()=>{const gl=canvas.getContext('webgl2');caps=graphicsCaps(gl);render=webRenderer(gl,mobile);resetGraphics();cameraAppearance.sync(render?.cameraLooksSupported===false)};
 restoreLaunch();restoreTrack();syncOptions();
 async function boot(){
   try{
     await loadWorld(p=>{progress=p;if(queued)$('fly').textContent='Loading '+Math.round(p*100)+'%'});
     const gl=canvas.getContext('webgl2',{alpha:false,depth:false,antialias:false,powerPreference:'high-performance'});
-    soft=!gl;
+    soft=!gl;caps=graphicsCaps(gl);resetGraphics();
+    await prepareColorPilot(gl,mobile);
     render=gl?webRenderer(gl,mobile):(await import('./software.js')).software(canvas);
+    mountColorPilotSettings(document,gl,mobile);
+    const visualExperiments=$('visualExperiments');visualExperiments.hidden=mobile||!gl;
+    for(const [id,param,key] of [['physicalAtmosphere','physicalAtmosphere','fpv-physical-atmosphere-v21'],['wideShadows','shadow21','fpv-wide-shadows-v21']]){
+      const checkbox=$(id),q=new URLSearchParams(location.search),force=q.get(param);
+      try{checkbox.checked=force==='1'||(force!=='0'&&localStorage.getItem(key)==='on');}catch{checkbox.checked=force==='1';}
+      checkbox.onchange=()=>{try{localStorage.setItem(key,checkbox.checked?'on':'off');const url=new URL(location.href);url.searchParams.delete(param);history.replaceState(null,'',url);}catch{}$('visualExperimentStatus').textContent='Saved. Applies on the next game launch.';};
+    }
+
+    cameraAppearance.sync(soft||render?.cameraLooksSupported===false);
     ready=true;$('mini').inert=false;restoreLaunch();
     $('fly').innerHTML=icon('fly')+'Fly now';
     if(queued&&!document.querySelector('dialog[open]'))start();
@@ -450,4 +475,7 @@ async function boot(){
     $('fly').onclick=()=>location.reload();
   }
 }
+// Diagnostics are deliberately not a gameplay overlay. Actual GPU pass
+// durations are only returned when the browser exposes a usable timer.
+globalThis.__fpvGraphics=()=>({plan:lastGraphics,adaptive:{scale:graphicsBudget.scale,reason:graphicsBudget.reason},renderer:render?.diagnostics?.()||null});
 boot();

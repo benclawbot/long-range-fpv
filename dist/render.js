@@ -1,8 +1,11 @@
+import {GpuTimerQueries} from './gpu-timer.js';
 import {bindRelief,stoneMesh,fields} from './geology.js';
+import {uploadColorPilot} from './texture-pilot.js';
 import {makeForestRenderer} from './forest.js';
 import {assets,materials,clamp,mix,ground} from './world.js';
-import * as shaders from './shaders.js?v=20';
+import * as shaders from './shaders.js?v=21';
 import {fallProfileWidth,fallProfileHeight,fallProfileBase64} from './falls-data.js';
+import {atlasW,atlasH,atmosphereBytes,atmosphereProfile} from './atmosphere-v21.js';
 
 export function daylight(hour){
   const t=(hour-6)*Math.PI/12;
@@ -38,10 +41,38 @@ export function rings(n,first=0){
   return {verts:new Float32Array(vertices),idx:new Uint32Array(indices),end};
 }
 export function webRenderer(gl,low){
+  const gpuTimer=new GpuTimerQueries();gpuTimer.attach(gl);
+  let supportsHDR=false,sceneHDR=false,gradeEV=0,gradeTime=NaN,gradeHour=NaN;
+  try{supportsHDR=!low&&!!gl.getExtension('EXT_color_buffer_float');}catch{}
+  const colorPrograms=[];
+  const diag={hdr:false,hdrAvailable:supportsHDR,sceneWidth:0,sceneHeight:0,outputWidth:0,outputHeight:0,allocationFallbacks:0};
+  // Every authored scene color uses the existing sqrt-radiance convention.
+  // Decode at the fragment boundary; transparent waterfall/spray then blend
+  // in linear half-float radiance, without clamping bright sunlight to RGBA8.
+  function colorFragment(fs){
+    if(fs.includes('uniform sampler2D scene;')||!fs.includes('out vec4 result;'))return fs;
+    return fs.replace('void main(){','uniform float fpvHdrScene;\nvoid fpvOriginalColor(){')+'\nvoid main(){fpvOriginalColor();if(fpvHdrScene>.5){vec3 c=max(vec3(0.),result.rgb);result.rgb=c*c;}}';
+  }
+  function applyHDR(value){
+    sceneHDR=value;diag.hdr=value;
+    for(const p of colorPrograms){gl.useProgram(p.id);gl.uniform1f(p.loc.fpvHdrScene,value?1:0);}
+  }
+  // Compile-time switch: no new texture unit or runtime altitude/cloud lookup
+  // in normal play. Explicit opt-in reloads with the experimental renderer.
+  const physicalAtmosEnabled=!low&&(()=>{try{
+    const force=new URLSearchParams(globalThis.location?.search||'').get('physicalAtmosphere');
+    if(force==='0'||force==='1')return force==='1';
+    return globalThis.localStorage?.getItem('fpv-physical-atmosphere-v21')==='on';
+  }catch{return false;}})();
+  function specializeAtmosphere(source){
+    return physicalAtmosEnabled?source:source.replace(
+      'uniform vec3 fpvAtmosProfile,fpvAtmosControl,fpvAirAway,fpvAirToward,fpvSkyReference;',
+      'uniform vec3 fpvAtmosProfile,fpvAirAway,fpvAirToward,fpvSkyReference; const vec3 fpvAtmosControl=vec3(0.);');
+  }
   const target=gl.TEXTURE_2D;
   const units={};
   let next=0;
-  const anis=gl.getExtension('EXT_texture_filter_anisotropic');
+  const anis=gl.getExtension('EXT_texture_filter_anisotropic'),cap=anis?gl.getParameter(anis.MAX_TEXTURE_MAX_ANISOTROPY_EXT):1;
   function texture(key,kind,mips){
     units[key]=next;
     gl.activeTexture(gl.TEXTURE0+next++);
@@ -52,7 +83,7 @@ export function webRenderer(gl,low){
     for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]){
       gl.texParameteri(kind,axis,key==='relief'||(key==='sky'&&axis===gl.TEXTURE_WRAP_S)?gl.REPEAT:key==='mats'?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE);
     }
-    if(mips&&anis)gl.texParameterf(kind,anis.TEXTURE_MAX_ANISOTROPY_EXT,low?2:4);
+    if(mips&&anis){const requested=low?2:(key==='mats'||key==='nearScans'?8:4);gl.texParameterf(kind,anis.TEXTURE_MAX_ANISOTROPY_EXT,Math.max(1,Math.min(Number.isFinite(cap)?cap:1,requested)));}
     return tex;
   }
   for(const key of ['worldHeight','coastHeight','worldColor','coastColor','worldSky','coastSky','sky','horizonHeight','horizonColor','horizonSky']){
@@ -66,7 +97,7 @@ export function webRenderer(gl,low){
       }
       gl.texImage2D(target,0,gl.RG8,img.w,img.h,0,gl.RG,gl.UNSIGNED_BYTE,bytes);
     }
-    else{
+    else if(!uploadColorPilot(gl,key,target)){
       gl.texImage2D(target,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,img);
       gl.generateMipmap(target);
     }
@@ -91,23 +122,51 @@ export function webRenderer(gl,low){
   texture('fallProfile',target,false);
   const profile=Uint8Array.from(atob(fallProfileBase64),x=>x.charCodeAt(0));
   gl.texImage2D(target,0,gl.RGBA8,fallProfileWidth,fallProfileHeight,0,gl.RGBA,gl.UNSIGNED_BYTE,profile);
+  // One immutable optical/cloud cache, one sampler, no added scene draw.
+  if(physicalAtmosEnabled){texture('fpvAtmosAtlas',target,false);
+    gl.texImage2D(target,0,gl.RGBA8,atlasW,atlasH,0,gl.RGBA,gl.UNSIGNED_BYTE,atmosphereBytes());}
   const updateRelief=bindRelief(gl,texture,units);
   const shadowSize=low?768:1280;
   const shadowDepth=texture('shadeMap',target,false);
-  gl.texStorage2D(target,1,gl.DEPTH_COMPONENT24,shadowSize,shadowSize);
+  // Opt-in desktop experiment. Same original depth sampler; 3 used atlas
+  // quadrants. Unsupported formats/sizes restore legacy allocation.
+  const requested=!low&&(()=>{try{const force=new URLSearchParams(globalThis.location?.search||'').get('shadow21');if(force==='0'||force==='1')return force==='1';return globalThis.localStorage?.getItem('fpv-wide-shadows-v21')==='on';}catch{return false;}})();
+  let bandsEnabled=requested&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=shadowSize*2;
+  if(bandsEnabled){
+    gl.texImage2D(target,0,gl.DEPTH_COMPONENT24,shadowSize*2,shadowSize*2,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+    if(gl.getError()!==gl.NO_ERROR){bandsEnabled=false;gl.texImage2D(target,0,gl.DEPTH_COMPONENT24,shadowSize,shadowSize,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);}
+  }else gl.texStorage2D(target,1,gl.DEPTH_COMPONENT24,shadowSize,shadowSize);
   gl.texParameteri(target,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
   gl.texParameteri(target,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
   const shadeBuffer=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,shadeBuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,target,shadowDepth,0);
   gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
-  const shadowOK=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+  let shadowOK=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+  if(bandsEnabled&&!shadowOK){
+    bandsEnabled=false;
+    gl.texImage2D(target,0,gl.DEPTH_COMPONENT24,shadowSize,shadowSize,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+    shadowOK=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   let shadeCenter=null,lastHour;
+  const bands=[
+    {half:1500,depth:12000,threshold:145,center:null,hour:null,tile:[1,0]},
+    {half:6000,depth:32000,threshold:580,center:null,hour:null,tile:[0,1]}
+  ];
+  function snappedCenter(pos,right,up,half){
+    const unit=2*half/shadowSize,center=pos.slice();
+    for(const axis of [right,up]){
+      const v=axis.reduce((sum,a,i)=>sum+a*pos[i],0),shift=Math.round(v/unit)*unit-v;
+      for(let j=0;j<3;j++)center[j]+=axis[j]*shift;
+    }
+    return center;
+  }
   const scene=texture('scene',target,false);
   function program(vs,fs){
+    vs=specializeAtmosphere(vs);fs=specializeAtmosphere(fs);
     const id=gl.createProgram();
-    for(const [type,source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+    for(const [type,source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,colorFragment(fs)]]){
       const shader=gl.createShader(type);
       gl.shaderSource(shader,source);gl.compileShader(shader);
       gl.attachShader(id,shader);
@@ -123,14 +182,20 @@ export function webRenderer(gl,low){
       loc[key]=gl.getUniformLocation(id,key);
       if(key in units)gl.uniform1i(loc[key],units[key]);
     }
-    return {id,loc};
+    const p={id,loc};if(loc.fpvHdrScene)colorPrograms.push(p);return p;
   }
   const forest=makeForestRenderer(gl,program,shaders,texture,units,fields,ground,low);
   const land=program(shaders.landVS,shaders.landFS);
   const sea=program(shaders.seaVS,shaders.seaFS);
   const sky=program(shaders.screenVS,shaders.skyFS);
   const scatter=program(shaders.scatterVS,shaders.scatterFS);
-  const post=program(shaders.screenVS,shaders.postFS);
+  // Compile the original Digital path with optional code removed. Even the
+  // driver optimizer cannot perturb the original arithmetic with extra branches.
+  const post=program(shaders.screenVS,shaders.postFS.replace('#define FPV_CAMERA_APPEARANCE 1',''));
+  let cameraPost=null;
+  try{cameraPost=program(shaders.screenVS,shaders.postFS);}
+  catch(error){/* original Digital program remains available */}
+  const cameraLooksSupported=!!cameraPost;
   const spray=program(shaders.sprayVS,shaders.sprayFS);
   const falls=program(shaders.fallsVS,shaders.fallsFS);
   const stone=stoneMesh(),stoneVao=gl.createVertexArray();
@@ -163,13 +228,51 @@ export function webRenderer(gl,low){
   // It is preallocated once so the adaptive budget never allocates during flight.
   const compactTerrain=low?terrain:upload(rings(44),11);
   const casters=upload(rings(low?44:66,1),5);
+  if(bandsEnabled){
+    bands[0].mesh=upload(rings(24,4),11);
+    bands[1].mesh=upload(rings(24,6),12);
+  }
   const water=upload(rings(low?32:46),12);
   const compactWater=low?water:upload(rings(32),12);
   const distantWater=upload(rings(24,8),12);
   const discardDepth=[gl.DEPTH_ATTACHMENT];
   const frame=gl.createFramebuffer(),depth=gl.createRenderbuffer();
-  let width=0,height=0,compact=low;
-  return function render(view,time,opt,scale=1){
+  let width=0,height=0,requestedW=0,requestedH=0,compact=low,desiredHDR=false,frameIndex=0,lastOutputW=0,lastOutputH=0;
+  function allocate(w,h,wantHDR){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+    gl.activeTexture(gl.TEXTURE0+units.scene);gl.bindTexture(target,scene);
+    gl.texImage2D(target,0,wantHDR?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,wantHDR?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER,depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,target,scene,0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+    const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    gl.bindTexture(target,null);return ok;
+  }
+  function prepareScene(w,h,wantHDR){
+    if(w===requestedW&&h===requestedH&&wantHDR===desiredHDR&&width>0&&height>0)return true;
+    requestedW=w;requestedH=h;gpuTimer.invalidate();desiredHDR=wantHDR;
+    if(!allocate(w,h,wantHDR)){
+      if(wantHDR){supportsHDR=false;diag.hdrAvailable=false;diag.allocationFallbacks++;wantHDR=desiredHDR=false;}
+      if(!allocate(w,h,false)){
+        // Bounded fallback, no incomplete target may be drawn or sampled.
+        diag.allocationFallbacks++;w=Math.max(1,Math.floor(w*.67));h=Math.max(1,Math.floor(h*.67));
+        if(!allocate(w,h,false)){width=height=0;gl.bindFramebuffer(gl.FRAMEBUFFER,null);return false;}
+      }
+    }
+    width=w;height=h;applyHDR(wantHDR);diag.sceneWidth=w;diag.sceneHeight=h;return true;
+  }
+  function render(view,time,opt,scale=1,size=null){
+    const outW=Number(gl.drawingBufferWidth)||gl.canvas.width,outH=Number(gl.drawingBufferHeight)||gl.canvas.height;
+    const w=Math.min(outW,Math.max(1,Math.floor(size?.width||outW))),h=Math.min(outH,Math.max(1,Math.floor(size?.height||outH)));
+    if(outW!==lastOutputW||outH!==lastOutputH){gpuTimer.invalidate();lastOutputW=outW;lastOutputH=outH;}
+    diag.outputWidth=outW;diag.outputHeight=outH;
+    if(!prepareScene(w,h,supportsHDR&&opt.quality!=='Performance'&&opt.hdr!==false))return;
+    const now=globalThis.performance?.now?.()||0;gpuTimer.poll(gl,now);
+    const passProfile=!!size?.profilePasses;
+    // A sparse single-pass sample never nests TIME_ELAPSED queries.
+    const pass=passProfile&&++frameIndex%12===0?['shadow','scene','post'][Math.floor(frameIndex/12)%3]:'frame';
+    const whole=pass==='frame'&&gpuTimer.begin('frame',now);
+    try{
     if(low||opt.quality==='Performance')compact=true;
     else if(opt.quality!=='Adaptive'||scale>.77)compact=false;
     else if(scale<.65)compact=true;
@@ -178,6 +281,18 @@ export function webRenderer(gl,low){
     const plungeEnabled=coastHeight<25&&coastHeight> -32;
     updateRelief(pos[0],pos[2],ground);
     const lighting=daylight(opt.hour);
+    // An optional photographic curve uses a slowly adapted light proxy from
+    // the actual sun/sky, not a fabricated luminance readback. Preserve night.
+    const targetEV=clamp((.70-lighting.daylight)*.24,-.12,.22);
+    if(!Number.isFinite(gradeTime)||time<gradeTime||Math.abs(opt.hour-gradeHour)>.40)gradeEV=targetEV;
+    else gradeEV+=(targetEV-gradeEV)*(1-Math.exp(-Math.min(.25,time-gradeTime)/.75));
+    gradeTime=time;gradeHour=opt.hour;
+    const atmoScale=clamp((scale-.60)/.20,0,1);
+    const physical=opt.quality!=='Performance'?atmoScale*atmoScale*(3.-2.*atmoScale):0;
+    if(physicalAtmosEnabled)Object.assign(lighting,atmosphereProfile(lighting,pos[1],physical));
+    const nightVisual=Number.isFinite(opt.hour)&&opt.hour>20.;
+    lighting.fpvNightPreset=[nightVisual?1:0,0,0];
+    if(nightVisual){lighting.ambient=lighting.ambient.map((v,i)=>v+[.010,.014,.023][i]);}
     const basis=[...r,...u,...f];
     const [x,y,z]=lighting.sunDir,inv=1/Math.hypot(x,z);
     const shadows=shadowOK&&view.agl<320&&y>.05&&opt.quality!=='Performance';
@@ -197,6 +312,25 @@ export function webRenderer(gl,low){
       lastHour=opt.hour;
     }
     lighting.shadeCenter=shadeCenter||pos;
+    const broadWeight=opt.quality==='Adaptive'?clamp((scale-.68)/.12,0,1):1;
+    const broadActive=bandsEnabled&&shadowOK&&y>.05&&opt.quality!=='Performance'&&broadWeight>0;
+    const broadAnchor=[pos[0],broadActive?ground(pos[0],pos[2]):0,pos[2]];
+    // Stagger the broad passes; invalidate stale solar direction immediately.
+    // Position changes refresh one band at a time, never resize or allocate.
+    let broadRefresh=null;
+    if(broadActive){
+      broadRefresh=bands.find(b=>b.hour!==opt.hour||!b.center||Math.hypot(broadAnchor[0]-b.center[0],broadAnchor[2]-b.center[2])>b.threshold)||null;
+      if(broadRefresh){
+        broadRefresh.center=snappedCenter(broadAnchor,lighting.shadeRight,lighting.shadeUp,broadRefresh.half);
+        broadRefresh.hour=opt.hour;
+      }
+    }
+    if(bandsEnabled){
+      lighting.shadeProjection=[218,900,0];
+      lighting.shadeMidCenter=bands[0].center||broadAnchor;
+      lighting.shadeFarCenter=bands[1].center||broadAnchor;
+      lighting.shadeBands=[1,...bands.map(b=>Number(broadActive&&b.center&&b.hour===opt.hour)*broadWeight)];
+    }
     forest?.update(view,opt,scale,compact,time);
     function draw(obj,count,side=0,spacing=0){
       gl.useProgram(obj.id);
@@ -211,6 +345,10 @@ export function webRenderer(gl,low){
       if(l.renderQuality)gl.uniform1f(l.renderQuality,opt.quality==='Performance'||low?0:scale);
       if(l.nearScansReady)gl.uniform1f(l.nearScansReady,sharpScans&&opt.quality!=='Performance'?1:0);
       if(l.strength)gl.uniform1f(l.strength,clamp(view.speed/49,0,1.36)*opt.blur);
+      if(l.cameraLook)gl.uniform1f(l.cameraLook,opt.cameraLook===1||opt.cameraLook===2?opt.cameraLook:0);
+      if(l.cameraMotion)gl.uniform1f(l.cameraMotion,opt.cameraMotion===1?1:0);
+      if(l.fpvFilm)gl.uniform1f(l.fpvFilm,opt.displayGrade==='Filmic'?1:0);
+      if(l.fpvExposure)gl.uniform1f(l.fpvExposure,gradeEV);
       for(const key in lighting)if(l[key]){
         if(key==='daylight')gl.uniform1f(l[key],lighting[key]);
         else gl.uniform3fv(l[key],lighting[key]);
@@ -272,27 +410,34 @@ export function webRenderer(gl,low){
       }
       else gl.drawArrays(gl.TRIANGLES,0,3);
     }
-    if(refresh){
+    function shadowTile(tx,ty){
       gl.bindFramebuffer(gl.FRAMEBUFFER,shadeBuffer);
-      gl.viewport(0,0,shadowSize,shadowSize);
+      gl.viewport(tx*shadowSize,ty*shadowSize,shadowSize,shadowSize);
+      if(bandsEnabled){gl.enable(gl.SCISSOR_TEST);gl.scissor(tx*shadowSize,ty*shadowSize,shadowSize,shadowSize);}
       gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
+    }
+    const shadowQuery=(refresh||broadRefresh)&&pass==='shadow'&&gpuTimer.begin('shadow',now);
+    if(refresh){
+      shadowTile(0,0);
       draw(shadowLand,casters);
       forest?.paint(view,time,lighting,shadows,true);
+      if(bandsEnabled)gl.disable(gl.SCISSOR_TEST);
     }
+    if(broadRefresh){
+      const original=lighting.shadeCenter;
+      lighting.shadeCenter=broadRefresh.center;
+      lighting.shadeProjection=[broadRefresh.half,broadRefresh.depth,1];
+      shadowTile(...broadRefresh.tile);
+      draw(shadowLand,broadRefresh.mesh);
+      gl.disable(gl.SCISSOR_TEST);
+      lighting.shadeCenter=original;
+      lighting.shadeProjection=[218,900,0];
+    }
+    if(shadowQuery)gpuTimer.end();
+    const sceneQuery=pass==='scene'&&gpuTimer.begin('scene',now);
     gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
-    gl.viewport(0,0,gl.canvas.width,gl.canvas.height);
-    gl.activeTexture(gl.TEXTURE0+units.scene);
-    if(gl.canvas.width!==width||gl.canvas.height!==height){
-      width=gl.canvas.width;height=gl.canvas.height;
-      gl.viewport(0,0,width,height);
-      gl.bindTexture(target,scene);
-      gl.texImage2D(target,0,gl.RGBA8,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-      gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
-      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,width,height);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,target,scene,0);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
-    }
-    gl.bindTexture(target,null);
+    gl.viewport(0,0,width,height);
+    gl.activeTexture(gl.TEXTURE0+units.scene);gl.bindTexture(target,null);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);draw(land,compact?compactTerrain:terrain);gl.disable(gl.CULL_FACE);
@@ -300,7 +445,7 @@ export function webRenderer(gl,low){
 
     if(view.agl<120){
       draw(scatter,stone.indices.length,low?12:18,6.5);
-      if(view.agl<18)draw(scatter,12,low?32:50,.51);
+      if(view.agl<18)draw(scatter,18,low||opt.quality==='Performance'?32:scale<.77?40:50,.51);
     }
     if(pos[0]>12000)draw(sea,pos[0]<25000?distantWater:compact?compactWater:water);
     gl.depthFunc(gl.LEQUAL);draw(sky);gl.depthFunc(gl.LESS);
@@ -313,9 +458,16 @@ export function webRenderer(gl,low){
       gl.depthMask(false);draw(spray);gl.depthMask(true);gl.disable(gl.BLEND);
     }
     gl.invalidateFramebuffer(gl.FRAMEBUFFER,discardDepth);
+    if(sceneQuery)gpuTimer.end();
     gl.disable(gl.DEPTH_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    gl.bindTexture(target,scene);
-    draw(post);
-  };
+    gl.viewport(0,0,outW,outH);
+    gl.activeTexture(gl.TEXTURE0+units.scene);gl.bindTexture(target,scene);
+    const postQuery=pass==='post'&&gpuTimer.begin('post',now);
+    draw(cameraPost&&(opt.cameraLook===1||opt.cameraLook===2)?cameraPost:post);
+    if(postQuery)gpuTimer.end();
+    }finally{if(whole||gpuTimer.active)gpuTimer.end();}
+  }
+  render.gpuTimers=gpuTimer;render.diagnostics=()=>({...diag,gpu:gpuTimer.status()});
+  render.resetGpuTimers=()=>gpuTimer.invalidate();render.cameraLooksSupported=cameraLooksSupported;return render;
 }

@@ -1,0 +1,12 @@
+Native GLES: llvmpipe (LLVM 19.1.7, 256 bits) OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1
+HDR {'name': 'summit', 'maxRadiance': 1.1943359375, 'pixelsAbove1': 282, 'pixels': 360000, 'dimensions': [800, 450], 'p999': 0.986328125}
+HDR {'name': 'bay', 'maxRadiance': 0.935546875, 'pixelsAbove1': 0, 'pixels': 360000, 'dimensions': [800, 450], 'p999': 0.8544921875}
+HDR {'name': 'ground-skim', 'maxRadiance': 1.1396484375, 'pixelsAbove1': 319, 'pixels': 360000, 'dimensions': [800, 450], 'p999': 0.98095703125}
+linked 11 programs; 4654 actual GLES commands without GL errors
+Native GLES: llvmpipe (LLVM 19.1.7, 256 bits) OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1
+HDR {'name': 'summit', 'maxRadiance': 1.1806640625, 'pixelsAbove1': 151, 'pixels': 230400, 'dimensions': [640, 360], 'p999': 0.9797897338867188}
+HDR {'name': 'bay', 'maxRadiance': 0.93017578125, 'pixelsAbove1': 0, 'pixels': 230400, 'dimensions': [640, 360], 'p999': 0.84521484375}
+HDR {'name': 'forest-low', 'maxRadiance': 0.890625, 'pixelsAbove1': 0, 'pixels': 230400, 'dimensions': [640, 360], 'p999': 0.82958984375}
+linked 11 programs; 6119 actual GLES commands without GL errors
+BROWSER {'width': 800, 'height': 450} {'plan': {'tier': 'Adaptive-safe', 'floor': 0.53, 'scale': 1, 'width': 800, 'height': 450, 'sceneWidth': 800, 'sceneHeight': 450}, 'adaptive': {'scale': 1, 'reason': 'warmup'}, 'renderer': {'hdr': True, 'hdrAvailable': True, 'sceneWidth': 800, 'sceneHeight': 450, 'outputWidth': 800, 'outputHeight': 450, 'allocationFallbacks': 0, 'gpu': {'supported': True, 'pending': 2, 'epoch': 4, 'disjoints': 0, 'dropped': 0, 'labels': {}}}} errors []
+display {'full': True, 'throttle': '0%', 'sound': True}

@@ -62,6 +62,17 @@ for step,cmd in enumerate(trace['commands']):
  if name=='isContextLost':
   assert geterr()==0;continue  # WebGL context query; native EGL context is validated.
 
+ if name=='qaFBStatus':
+  # A forced JS fallback may report failure even though native hardware can
+  # actually allocate. Every requested real complete target must link.
+  status=gf('CheckFramebufferStatus','u',U)(0x8d40);assert status==0x8cd5,hex(status);continue
+ if name=='qaHDR':
+  candidates=[t for t,fmt in formats.items() if fmt==0x881a and t in fbref]
+  if candidates:
+   tex=candidates[-1];w,h=sizes[tex];px=np.empty((h,w,4),'f4');fn['bindFramebuffer'](0x8d40,fbref[tex]);read(0,0,w,h,0x1908,0x1406,px.ctypes.data);assert geterr()==0;assert np.all(np.isfinite(px));peak=px[:,:,:3].max(axis=2)
+   value={'name':aa[0],'maxRadiance':float(peak.max()),'pixelsAbove1':int(np.sum(peak>1)),'pixels':w*h,'dimensions':[w,h],'p999':float(np.quantile(peak,.999))}
+   Path(prefix+'-'+aa[0]+'-hdr.json').write_text(json.dumps(value));print('HDR',value,flush=True);fn['bindFramebuffer'](0x8d40,fbo)
+  continue
  if name=='qaDamageWarm':
   finish();continue
  if name=='qaDamageStart':

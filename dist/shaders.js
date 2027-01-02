@@ -39,10 +39,70 @@ uniform sampler2DArray mats,nearScans;
 uniform float nearScansReady;
 uniform vec3 sunDir,ambient,solar,haze;
 uniform float daylight;
+// Cached physical optical basis and single nonperiodic cloud density map.
+// Domain covers the actual world plus all horizon rings; no wrapped repetition.
+uniform sampler2D fpvAtmosAtlas;
+uniform vec3 fpvAtmosProfile,fpvAtmosControl,fpvAirAway,fpvAirToward,fpvSkyReference;
+vec3 fpvOptical(float tile,vec2 uv,bool encoded){
+  vec2 offset=vec2(mod(tile,2.)*66.,floor(tile*.5)*34.);
+  vec3 value=textureLod(fpvAtmosAtlas,(offset+vec2(1.5)+clamp(uv,0.,1.)*vec2(63.,31.))/vec2(390.,374.),0.).rgb;
+  return encoded?(exp2(value*8.)-1.)/64.:value;
+}
+float fpvCloudDensity(vec2 p){
+  vec2 uv=(p+vec2(24576.)+vec2(-7.5,4.4)*time)/vec2(81920.,65536.);
+  vec2 e=min(uv,1.-uv);float edge=smoothstep(0.,.035,min(e.x,e.y));
+  float f=textureLod(fpvAtmosAtlas,(vec2(133.5,1.5)+clamp(uv,0.,1.)*255.)/vec2(390.,374.),0.).r;
+  return smoothstep(.54,.86,f)*edge;
+}
+const float fpvCloudY=1380.;
+float fpvCloudDirect(vec3 world){
+  if(fpvAtmosControl.y<.001||world.y>fpvCloudY||sunDir.y<.055)return 1.;
+  vec2 p=world.xz+sunDir.xz*((fpvCloudY-world.y)/max(.055,sunDir.y));
+  return 1.-fpvAtmosControl.y*fpvCloudDensity(p)*smoothstep(.055,.18,sunDir.y);
+}
+float fpvAzimuth(vec3 ray){return clamp(dot(ray.xz,sunDir.xz)/max(.0001,length(ray.xz)*length(sunDir.xz)),-1.,1.);}
+vec3 fpvSkyRadiance(vec3 ray){
+  vec3 p=fpvAtmosProfile;
+  vec2 uv=vec2(.5+.5*fpvAzimuth(ray),sqrt(clamp(ray.y,0.,1.)));
+  vec3 a=mix(fpvOptical(2.+p.x,uv,true),fpvOptical(3.+p.x,uv,true),p.y);
+  vec3 b=mix(fpvOptical(11.+p.x,uv,true),fpvOptical(12.+p.x,uv,true),p.y);
+  return mix(a,b,p.z);
+}
+vec3 fpvSolarAir(vec3 ray){
+  return mix(fpvAirAway,fpvAirToward,smoothstep(-.9,1.,fpvAzimuth(ray)));
+}
+vec3 fpvAtmosSky(vec3 base,vec3 ray){
+  if(fpvAtmosControl.x<.001||ray.y<=.004)return base;
+  vec3 rad=fpvSkyRadiance(ray);
+  float Y=max(.00001,dot(rad,vec3(.2126,.7152,.0722))),Yref=max(.00001,dot(fpvSkyReference,vec3(.2126,.7152,.0722)));
+  float grey=dot(base*base,vec3(.2126,.7152,.0722));
+  // Preserve measured cloud contrast and detail; only tint clear sky.
+  float blue=smoothstep(.012,.16,base.b-base.r);
+  vec3 spectral=min(vec3(2.),rad/Y*grey);
+  vec3 color=mix(base*base,spectral,blue*.34*fpvAtmosControl.x*smoothstep(.015,.18,ray.y));
+  // Thin atmospheric gradient at lower elevations, not a second solar disk.
+  color*=mix(1.,clamp(pow(Y/Yref,.12),.84,1.16),blue*.35*fpvAtmosControl.x);
+  return sqrt(max(vec3(0.),color));
+}
+// Thin cloud layer uses the exact density which attenuates direct sunlight.
+// At horizon the distant photographed cloudscape remains the source, never
+// repeat or stretch the world cache into grazing-angle striations.
+vec3 fpvSkyCloud(vec3 base,vec3 ray){
+  if(fpvAtmosControl.y<.001||ray.y<.085||camera.y>=fpvCloudY-20.)return base;
+  float distanceToPlane=(fpvCloudY-camera.y)/ray.y;
+  if(distanceToPlane<0.||distanceToPlane>26000.)return base;
+  float mask=fpvCloudDensity(camera.xz+ray.xz*distanceToPlane);
+  mask*=smoothstep(.085,.25,ray.y)*(1.-smoothstep(16000.,26000.,distanceToPlane))*.37*fpvAtmosControl.x;
+  vec3 cloud=clamp(ambient+solar*.48,vec3(.035),vec3(1.12));
+  return sqrt(mix(base*base,cloud,mask));
+}
+
 uniform vec3 shadeCenter,shadeRight,shadeUp;
+uniform vec3 shadeProjection,shadeBands,shadeMidCenter,shadeFarCenter;
 vec3 lightCoords(vec3 p){
   vec3 d=p-shadeCenter;
-  return vec3(dot(d,shadeRight)/218.,dot(d,shadeUp)/218.,-dot(d,sunDir)/900.);
+  vec2 extent=shadeProjection.x>0.?shadeProjection.xy:vec2(218.,900.);
+  return vec3(dot(d,shadeRight)/extent.x,dot(d,shadeUp)/extent.x,-dot(d,sunDir)/extent.y);
 }
 vec2 local(vec2 p){return p-vec2(23552,6144);}
 float weight(vec2 q){
@@ -87,7 +147,37 @@ const groundShading=`
 uniform highp sampler2DShadow shadeMap;
 uniform float shadowReady;
 uniform sampler2D forestDensity;
+// Three independent depth tiles share the original sampler. Keep the
+// legacy single map verbatim unless the explicitly enabled atlas is ready.
+vec2 bandShadow(vec3 p,vec3 center,vec2 span,vec2 tile,float strength,float bias){
+  vec3 d=p-center;
+  vec3 clip=vec3(dot(d,shadeRight)/span.x,dot(d,shadeUp)/span.x,-dot(d,sunDir)/span.y);
+  float edge=max(abs(clip.x),abs(clip.y));
+  if(edge>=.99||abs(clip.z)>=.98||strength<=0.)return vec2(1.,0.);
+  vec3 uvw=.5*clip+.5;
+  uvw.xy=(uvw.xy+tile)*.5;
+  uvw.z-=bias/(2.*span.y);
+  vec2 texel=1./vec2(textureSize(shadeMap,0));
+  float visible=0.;
+  // Four bilinear PCF taps: no sampler addition and a bounded footprint.
+  for(int y=0;y<2;y++)for(int x=0;x<2;x++){
+    vec2 off=vec2(float(x)-.5,float(y)-.5)*texel*1.6;
+    visible+=texture(shadeMap,vec3(uvw.xy+off,uvw.z))*.25;
+  }
+  return vec2(1.-.76*(1.-visible)*strength,1.-smoothstep(.58,.96,edge));
+}
 float contact(vec3 p){
+  if(shadeBands.x>.5){
+    vec2 nearShade=bandShadow(p,shadeCenter,vec2(218.,900.),vec2(0.),shadowReady,.58+length(p-shadeCenter)*.011);
+    float nearBlend=nearShade.y*shadowReady;
+    if(nearBlend>=.999)return nearShade.x;
+    vec2 midShade=bandShadow(p,shadeMidCenter,vec2(1500.,12000.),vec2(1.,0.),shadeBands.y*.88,4.5+length(p-shadeMidCenter)*.003);
+    if(midShade.y>=.999&&shadeBands.y>=.999)return mix(midShade.x,nearShade.x,nearBlend);
+    vec2 farShade=bandShadow(p,shadeFarCenter,vec2(6000.,32000.),vec2(0.,1.),shadeBands.z*.82,18.+length(p-shadeFarCenter)*.0018);
+    float result=mix(1.,farShade.x,farShade.y);
+    result=mix(result,midShade.x,midShade.y*shadeBands.y);
+    return mix(result,nearShade.x,nearBlend);
+  }
   vec3 clip=lightCoords(p);
   float edge=max(abs(clip.x),abs(clip.y));
   if(edge>=1.||shadowReady<=0.)return 1.;
@@ -104,7 +194,7 @@ vec3 terrain(vec2 p){
   if(blend>0.)base=mix(base,textureGrad(horizonColor,uv,dx,dy).rgb,blend);
   return base;
 }
-vec3 lightmap(vec2 p, vec3 n, vec2 localLight){
+vec3 lightmap(vec2 p, vec3 n, vec2 localLight,float elevation){
   vec2 q=local(p);
   vec3 slopes=mix(texture(worldSky,wideUV(p)).rgb,texture(coastSky,coastUV(q)).rgb,weight(q));
   float blend=horizonWeight(p);
@@ -120,7 +210,7 @@ vec3 lightmap(vec2 p, vec3 n, vec2 localLight){
   // don't multiply a second heavy AO over the entire scene.
   float skyHemisphere=.57+.43*clamp(n.y,0.,1.);
   vec3 bounced=ambient*vec3(.89,.68,.49)*(.32*(1.-skyHemisphere));
-  return sqrt((ambient*skyHemisphere+bounced)*localLight.x+solar*shade*lambert*localLight.y);
+  return sqrt((ambient*skyHemisphere+bounced)*localLight.x+solar*fpvCloudDirect(vec3(p.x,elevation,p.y))*shade*lambert*localLight.y);
 }
 `;
 const projection=`
@@ -144,7 +234,30 @@ vec3 aerial(vec3 rgb,vec3 delta){
   vec3 extinction=vec3(.000052)*aerosol+vec3(.0000058,.0000135,.0000331)*molecular;
   vec3 transmittance=exp(-extinction*d);
   vec3 scatter=haze+solar*vec3(.17,.105,.044)*pow(glow,8.);
-  vec3 radiance=rgb*rgb*transmittance+scatter*scatter*(1.-transmittance);
+  vec3 scatterLinear=scatter*scatter;
+  if(fpvAtmosControl.x>.001&&d>500.){
+    vec3 ray=delta/d;
+    vec2 uv=vec2(clamp(log(1.+d*.001)/log(81.),0.,1.),.5+.5*sign(ray.y)*sqrt(abs(ray.y)));
+    vec3 T=mix(fpvOptical(20.,uv,false),fpvOptical(21.,uv,false),fpvAtmosProfile.z);
+    // Keep the authored low-aerosol mountain model, but replace part of its
+    // over-dense far extinction with measured spectral optical distances.
+    float amount=.34*fpvAtmosControl.x*smoothstep(500.,4000.,d);
+    transmittance=mix(transmittance,max(T,transmittance*.82),amount);
+    scatterLinear=mix(scatterLinear,fpvSolarAir(ray),amount*.72);
+    // Morning valley inversion: retain clear nearby roads and rocky ridgelines.
+    // Inversion density varies across the world instead of a flat grey blanket.
+    float valley=(1.-smoothstep(240.,780.,.5*(y0+y1)))*smoothstep(550.,2000.,d);
+    float mist=valley*fpvAtmosControl.z*fpvCloudDensity((camera.xz+(camera+delta).xz)*.5);
+    transmittance*=1.-mist;
+    // When crossing a cloud plane, bounded thin mist only. Grazing views
+    // are faded so distant ridges do not vanish into an opaque white sheet.
+    float crossDistance=(fpvCloudY-camera.y)/((abs(ray.y)<.045)?(ray.y<0.?-.045:.045):ray.y);
+    if(crossDistance>0.&&crossDistance<d&&abs(ray.y)>.045){
+      float cloud=fpvCloudDensity(camera.xz+ray.xz*crossDistance)*smoothstep(.045,.18,abs(ray.y));
+      transmittance*=1.-cloud*fpvAtmosControl.x*.17;
+    }
+  }
+  vec3 radiance=rgb*rgb*transmittance+scatterLinear*(1.-transmittance);
   return sqrt(max(vec3(0.),radiance));
 }
 `;
@@ -280,7 +393,7 @@ vec3 skyColor(vec3 ray){
   // True orientable 360° sky-only panorama derived from unclipped
   // measured HDR radiance. The captured sun was removed offline, and its
   // azimuth is aligned to the game's one sun, also used for reflections.
-  float turn=fract((atan(ray.x,-ray.z)-atan(sunDir.x,-sunDir.z))/6.2831853+.59509277);
+  float turn=fract((atan(ray.x,-ray.z)-atan(sunDir.x,-sunDir.z))/6.2831853+.59509277+time*.000006*fpvAtmosControl.x);
   float elevation=clamp(ray.y,0.,1.);
   float v=1.-asin(elevation)*.63661977;
   vec3 col=textureLod(sky,vec2(turn,v),0.).rgb;
@@ -294,7 +407,8 @@ vec3 skyColor(vec3 ray){
   float horizon=smoothstep(0.,.105,elevation);
   float toward=max(0.,dot(ray,sunDir));
   vec3 fogColor=haze+solar*vec3(.17,.105,.044)*pow(toward,8.);
-  return sqrt(mix(fogColor*fogColor,col*col,horizon));
+  col=fpvAtmosSky(col,ray);
+  return fpvSkyCloud(sqrt(mix(fogColor*fogColor,col*col,horizon)),ray);
 }
 `;
 export const landFS=precision+projection+groundShading+cascades+skySample+wave+`
@@ -587,7 +701,7 @@ void main(){
       color=mix(color,vec3(.87,.91,.92),residue);
     }
   }
-  vec3 surface=lightmap(p,n,localLight*vec2(1.,contact(position)));
+  vec3 surface=lightmap(p,n,localLight*vec2(1.,contact(position)),position.y);
   color=max(color,.025)*surface;
   vec3 viewDir=-normalize(delta);
   float glint=clamp(dot(reflect(-viewDir,n),sunDir),0.,1.);
@@ -597,7 +711,7 @@ void main(){
   float roughness=mix(.83,.51,ice);roughness=mix(roughness,.22,wetness);
   roughness=clamp(roughness+(highFreq-.443)*.19,.14,.94);
   float specPower=mix(16.,92.,1.-roughness);
-  color+=solar*localLight.y*(wetness*.27+ice*.056+.010*(1.-green))*pow(glint,specPower);
+  color+=solar*fpvCloudDirect(position)*localLight.y*(wetness*.27+ice*.056+.010*(1.-green))*pow(glint,specPower);
   if(d<3200.&&p.x>25250.&&p.x<27900.&&p.y>7730.&&p.y<11000.)
     color=mix(color,cascade(color,p,max(clamp(surface*1.20+sqrt(ambient)*.32,0.,1.3),sqrt(ambient+solar*.40)),n,localLight.y),1.-smoothstep(2200.,3200.,d));
   color-=max(color-.81,vec3(0.))*.58;
@@ -917,14 +1031,15 @@ void main(){
   vec3 skyLight=mix(haze,vec3(.34,.55,.88)*sqrt(ambient+solar*.7),smoothstep(.02,.65,reflectionDir.y));
   if(dist<3000.)skyLight=mix(skyLight,skyColor(reflectionDir),1.-smoothstep(1700.,3000.,dist));
   vec3 skyRadiance=skyLight*skyLight;
-  vec3 illumination=max(vec3(.015),ambient+solar*.61);
+  float weatherSun=fpvCloudDirect(position);
+  vec3 illumination=max(vec3(.015),ambient+solar*.61*weatherSun);
   vec3 col=mix(body*illumination,skyRadiance,fresnel*(1.-.68*boreMask)*(isSheet?mix(1.,.66,smoothstep(.34,.81,sheet.x)):1.));
   // Narrow grazing solar highlights and their wider capillary tails.
   vec3 h=normalize(view+sunDir);
   float nDotH=max(0.,dot(normal,h));
   float light=max(0.,dot(reflectionDir,sunDir));
   float glitter=pow(nDotH,190.)*.73+pow(nDotH,42.)*.047;
-  col+=solar*(glitter*fresnel*.95+pow(light,92.)*.12)*smoothstep(0.,.1,sunDir.y);
+  col+=solar*weatherSun*(glitter*fresnel*.95+pow(light,92.)*.12)*smoothstep(0.,.1,sunDir.y);
   // Foam follows the advancing high-curvature crest only. The retreating
   // lace pattern and patchy deep-water whitecaps are a separate thin layer,
   // leaving clean water between crests rather than a continuous milky sheet.
@@ -987,6 +1102,29 @@ void main(){
   gl_Position=vec4(uv*2.-1.,1.,1.);
 }`;
 export const skyFS=precision+skySample+`
+// Visual-only star dome for explicit night preset (hour > 20). Original
+// 05:00–20:00 slider and solar model remain unmodified.
+uniform vec3 fpvNightPreset;
+float nightHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec3 fpvNightSky(vec3 col,vec3 ray){
+  if(fpvNightPreset.x<.5||ray.y<.015)return col;
+  vec3 moon=normalize(vec3(.42,.58,-.70));
+  float moonAngle=max(0.,dot(moon,ray));
+  float disc=smoothstep(.99996,.999986,moonAngle);
+  float glow=.023*pow(moonAngle,100.)+.07*pow(moonAngle,1500.);
+  vec2 uv=vec2(atan(ray.x,-ray.z)*120.,asin(clamp(ray.y,-1.,1.))*120.);
+  vec2 cell=floor(uv),local=fract(uv)-.5;
+  float aa=clamp(max(length(dFdx(uv)),length(dFdy(uv))),.035,.26);
+  float r=nightHash(cell),rare=step(.989,r);
+  vec2 jitter=vec2(nightHash(cell+42.),nightHash(cell-19.))*.54-.27;
+  float radius=.035+.042*nightHash(cell+9.);
+  float star=rare*(1.-smoothstep(radius,max(radius+.015,aa),length(local-jitter)));
+  float horizon=smoothstep(.03,.21,ray.y);
+  star*=horizon*(1.-glow*6.)*(.055+.17*nightHash(cell+15.));
+  vec3 lunar=vec3(.58,.72,.93)*(glow+disc*.95);
+  return sqrt(max(vec3(0.),col*col+lunar+vec3(.64,.78,1.)*star));
+}
+
 in vec2 uv;
 out vec4 result;
 void main(){
@@ -998,12 +1136,35 @@ void main(){
   float disk=smoothstep(.999978,.999991,sun);
   float aureole=.10*pow(sun,45.)+.45*pow(sun,1500.);
   col=sqrt(col*col+solar*(aureole+2.8*disk));
-  result=vec4(col,1.);
+  result=vec4(fpvNightSky(col,ray),1.);
 }`;
 export const postFS=precision+`
 in vec2 uv;
 uniform sampler2D scene;
 uniform float strength;
+#define FPV_CAMERA_APPEARANCE 1
+#ifdef FPV_CAMERA_APPEARANCE
+uniform float cameraLook,cameraMotion;
+float cameraFilmHash(vec2 p){
+ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
+}
+#endif
+uniform float fpvHdrScene,fpvFilm,fpvExposure;
+vec4 fpvSceneSample(vec2 p){vec4 s=texture(scene,p);if(fpvHdrScene>.5)s.rgb=sqrt(max(vec3(0.),s.rgb));return s;}
+// Hue-preserving filmic luminance curve in the legacy sqrt working space.
+// Neutral is near original in midtones; only HDR highlights use more headroom.
+vec3 fpvFilmGrade(vec3 c){
+  if(fpvFilm>.5){
+    c=max(vec3(0.),c)*exp2(fpvExposure*.5);
+    vec3 y=vec3(dot(c,vec3(.2126,.7152,.0722)));
+    c=max(vec3(0.),mix(y,c,1.035));
+  }
+  float peak=max(c.r,max(c.g,c.b));
+  float knee=fpvHdrScene>.5?(fpvFilm>.5?.73:.82):.88;
+  float span=1.-knee;
+  float shoulder=knee+span*(1.-exp(-max(0.,peak-knee)/span));
+  return c*min(1.,shoulder/max(.001,peak));
+}
 out vec4 result;
 float luma(vec3 rgb){return dot(rgb,vec3(.2126,.7152,.0722));}
 void main(){
@@ -1011,12 +1172,24 @@ void main(){
   float radius=dot(r,r);
   // Mild real FPV lens distortion, no artificial fisheye vignette.
   vec2 coord=.5+r*(1.+.050*(.28-radius));
+  #ifdef FPV_CAMERA_APPEARANCE
+  // Optical styling only, same camera rays and original flight projection.
+  // Original Digital HD path is exact when cameraLook == 0.
+  if(cameraLook>1.5)coord=.5+r*(1.+.120*(.25-radius));
+  else if(cameraLook>.5){
+   float row=floor(uv.y*96.);
+   float wave=sin(row*.47+time*cameraMotion*1.1);
+   float ragged=smoothstep(.88,.99,sin(row*1.23+.2*sin(time*cameraMotion*.9)));
+   coord.x+=cameraMotion*(wave*.0016+ragged*.0024);
+   coord=clamp(coord,vec2(.002),vec2(.998));
+  }
+  #endif
   vec2 px=1./vec2(textureSize(scene,0));
-  vec3 m=texture(scene,coord).rgb;
-  vec3 nw=texture(scene,coord+px*vec2(-.5,.5)).rgb;
-  vec3 ne=texture(scene,coord+px*vec2(.5,.5)).rgb;
-  vec3 sw=texture(scene,coord+px*vec2(-.5,-.5)).rgb;
-  vec3 se=texture(scene,coord+px*vec2(.5,-.5)).rgb;
+  vec3 m=fpvSceneSample(coord).rgb;
+  vec3 nw=fpvSceneSample(coord+px*vec2(-.5,.5)).rgb;
+  vec3 ne=fpvSceneSample(coord+px*vec2(.5,.5)).rgb;
+  vec3 sw=fpvSceneSample(coord+px*vec2(-.5,-.5)).rgb;
+  vec3 se=fpvSceneSample(coord+px*vec2(.5,-.5)).rgb;
   float lm=luma(m),lnw=luma(nw),lne=luma(ne),lsw=luma(sw),lse=luma(se);
   float lo=min(lm,min(min(lnw,lne),min(lsw,lse))),hi=max(lm,max(max(lnw,lne),max(lsw,lse)));
   vec3 color=m;
@@ -1026,7 +1199,7 @@ void main(){
     vec2 dir=vec2(-((lnw+lne)-(lsw+lse)),(lnw+lsw)-(lne+lse));
     float reduce=max((lnw+lne+lsw+lse)*.021,.008);
     dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+reduce),vec2(-4.),vec2(4.))*px;
-    vec3 aa=(texture(scene,coord+dir*.25).rgb+texture(scene,coord-dir*.25).rgb)*.5;
+    vec3 aa=(fpvSceneSample(coord+dir*.25).rgb+fpvSceneSample(coord-dir*.25).rgb)*.5;
     float la=luma(aa);
     if(la>=lo&&la<=hi)color=mix(m,aa,.86);
   }
@@ -1035,16 +1208,32 @@ void main(){
   float amount=clamp(strength,0.,1.36)*smoothstep(.052,.42,radius);
   if(amount>.015){
     vec2 delta=r*amount*.036;
-    vec3 b1=texture(scene,coord-delta*.33).rgb;
-    vec3 b2=texture(scene,coord-delta*.67).rgb;
-    vec3 b3=texture(scene,coord-delta).rgb;
+    vec3 b1=fpvSceneSample(coord-delta*.33).rgb;
+    vec3 b2=fpvSceneSample(coord-delta*.67).rgb;
+    vec3 b3=fpvSceneSample(coord-delta).rgb;
     color=color*.46+b1*.28+b2*.18+b3*.08;
   }
   // Gentle display-referred highlight rolloff with no crushed shadows.
-  float peak=max(color.r,max(color.g,color.b));
-  float shoulder=.88+.12*(1.-exp(-max(0.,peak-.88)/.12));
-  color*=min(1.,shoulder/max(.001,peak));
+  color=fpvFilmGrade(color);
   color*=1.-radius*.10;
+  #ifdef FPV_CAMERA_APPEARANCE
+  // Optional cosmetic finishes only. No simulated real-world link state,
+  // signal-strength estimates, blackouts, targeting or navigation logic.
+  if(cameraLook>.5&&cameraLook<1.5){
+   vec3 chromaSoft=(nw+ne+sw+se)*.25;
+   vec3 analog=mix(vec3(luma(color)),color,.72);
+   analog+=.16*((chromaSoft-vec3(luma(chromaSoft)))-(color-vec3(luma(color))));
+   float line=cos(uv.y*6.2831853*min(260.,1./px.y*.44));
+   float film=cameraFilmHash(floor(uv*vec2(480.,300.))+vec2(floor(time*cameraMotion*4.)*17.,0.))-.5;
+   // Gentle low-contrast scan pattern and texture; no flashing.
+   color=analog*(.989+.017*line)+film*.039;
+  }else if(cameraLook>1.5){
+   // Wider recorded-lens styling, clear central focus, restrained grade.
+   float mid=luma(color);
+   color=mix(vec3(mid),color,1.055)*vec3(1.018,1.006,.990);
+   color=clamp(color,0.,1.);
+  }
+  #endif
   result=vec4(clamp(color,0.,1.),1.);
 }`;
 
@@ -1054,6 +1243,8 @@ layout(location=0)in vec3 stonePoint;
 out vec3 position;
 out vec3 shapeNormal;
 out float occlusion;
+out float bladeKind;
+out float bladeHeight;
 uniform float spacing;
 uniform int side;
 float hash(vec2 p){
@@ -1067,6 +1258,7 @@ void main(){
   float seed=hash(grid);
   vec2 p=(grid+vec2(seed,hash(grid+11.)))*spacing;
   float y=ridgeHeight(p,0.);
+  bladeKind=-1.;bladeHeight=0.;
   vec3 start=vec3(p.x,y,p.y);
   float dist=distance(camera,start);
   float edge=spacing*(float(side)*.5-1.05);
@@ -1089,26 +1281,40 @@ void main(){
   vec2 q=local(p);
   vec3 surface=mix(textureLod(worldColor,wideUV(p),0.).rgb,textureLod(coastColor,coastUV(q),0.).rgb,weight(q));
   if(grass){
-    float amount=smoothstep(.045,.17,surface.g-surface.b);
-    int blade=gl_VertexID/3;
-    int corner=gl_VertexID%3;
-    float angle=rand*6.28+float(blade)*2.4;
-    vec2 dir=vec2(cos(angle),sin(angle));
-    float top=corner==2?1.:0.;
-    float gust=.04*sin(time*1.5+dot(p,vec2(.71,.32)));
-    if(amount<.05){gl_Position=vec4(2.,2.,2.,1.);return;}
-    float size=fade*amount*(.23+.20*seed);
-    vec2 offset=dir*(.12+top*.13)+vec2(gust,.03)*top;
-    if(corner==0)offset+=vec2(-dir.y,dir.x)*.059;
-    vec2 root=dir*.08;
+    // V21 wild grasses: seeded short curved ribbons instead of flat broad
+    // triangles. All plants remain below 0.43m, no added collision shapes.
+    float amount=smoothstep(.038,.19,surface.g-surface.b);
+    vec2 habitatCoord=grid*.17,cell=floor(habitatCoord),fr=fract(habitatCoord);fr=fr*fr*(3.-2.*fr);
+    float patchiness=mix(mix(hash(cell+81.),hash(cell+vec2(1.,0.)+81.),fr.x),
+      mix(hash(cell+vec2(0.,1.)+81.),hash(cell+1.+81.),fr.x),fr.y);
+    float density=smoothstep(.10,.50,patchiness+.34*amount);
+    if(amount<.065||seed>density*.85+.08){gl_Position=vec4(2.,2.,2.,1.);return;}
+    int blade=gl_VertexID/9,corner=gl_VertexID%9;
+    float rng=hash(grid+float(blade)*17.3+97.);
+    float angle=rand*6.283185+float(blade)*2.399963+.24*(rng-.5);
+    vec2 dir=vec2(cos(angle),sin(angle)),across=vec2(-dir.y,dir.x);
+    // Two real longitudinal segments, a narrow base, tapered bend and tip.
+    float t=corner==0||corner==1||corner==3?0.:corner==8?1.:.54;
+    float edgeSide=corner==0||corner==3||corner==5||corner==6?-1.:1.;
+    if(corner==8)edgeSide=0.;
+    vec2 root=dir*(.027+.063*rng);
     float foot=ridgeHeight(p+root,0.);
-    // Reject blades that would protrude sideways through a cliff.
-    if(abs(foot-y)>.06||abs(ridgeHeight(p+vec2(-root.y,root.x),0.)-y)>.06){
+    // Reject steep or uneven roots before generating the tiny visual blade.
+    // Exact terrain and flight clearance sampling are untouched.
+    if(abs(foot-y)>.078||abs(ridgeHeight(p+vec2(-root.y,root.x),0.)-y)>.078){
       gl_Position=vec4(2.,2.,2.,1.);return;
     }
-    position=vec3(p.x+offset.x,foot-.12+size*top,p.y+offset.y);
-    shapeNormal=vec3(dir.x,.9,dir.y);
-    occlusion=.51+.8*top;
+    float mountainDry=smoothstep(850.,1440.,y);
+    float dry=smoothstep(.22,.81,patchiness*.63+mountainDry*.44+rand*.24);
+    float size=fade*amount*mix(.23,.43,rng);
+    float width=(.013+.018*rng)*fade*(1.-t*.73);
+    float gust=(.035*sin(time*1.65+dot(p,vec2(.71,.32)))+.014*sin(time*2.17+float(blade)*1.79+rand))*t*t;
+    vec2 offset=root+dir*(t*t*(.08+.095*rng))+across*edgeSide*width+vec2(gust,gust*.36);
+    position=vec3(p.x+offset.x,foot-.09+size*t,p.y+offset.y);
+    shapeNormal=normalize(vec3(dir.x*.45,.86-t*.29,dir.y*.45));
+    occlusion=.64+.45*t;
+    bladeKind=dry;
+    bladeHeight=t;
   }else{
     // The indexed shell shares each vertex along the seam and both poles.
     vec3 unit=stonePoint;
@@ -1131,6 +1337,8 @@ export const scatterFS=precision+projection+groundShading+`
 in vec3 position;
 in vec3 shapeNormal;
 in float occlusion;
+in float bladeKind;
+in float bladeHeight;
 uniform float spacing;
 out vec4 result;
 void main(){
@@ -1138,8 +1346,16 @@ void main(){
   vec2 uv=position.xz+position.y*vec2(.6,.28);
   bool grassy=spacing<1.;
   vec3 col=texture(mats,vec3(uv*.24,grassy?1.:0.)).rgb;
-  if(grassy)col*=vec3(1.22,1.24,.82);
-  vec3 lit=lightmap(position.xz,n,vec2(1.,contact(position)));
+  if(grassy){
+    // Normalize photographed meadow grain around the authored blade pigment.
+    // Dry straw, shaded roots and translucent green tips vary continuously.
+    vec3 greenBlade=mix(vec3(.264,.346,.130),vec3(.46,.52,.23),bladeHeight*.80);
+    vec3 strawBlade=mix(vec3(.39,.335,.17),vec3(.59,.50,.28),bladeHeight*.92);
+    float grain=clamp(dot(col,vec3(.23,.59,.18))/.355,.62,1.35);
+    col=mix(greenBlade,strawBlade,bladeKind*.67)*grain;
+    n=normalize(mix(normalize(shapeNormal),n,.28));
+  }
+  vec3 lit=lightmap(position.xz,n,vec2(1.,contact(position)),position.y);
   result=vec4(col*lit*occlusion,1.);
 }`;
 
@@ -1231,12 +1447,13 @@ void main(){
   float lambert=max(0.,dot(n,sunDir));
   // Air entrained in the water scatters broadly even in a shaded cliff.
   // No emissive white layer; night intensity still follows sky and sun.
-  vec3 diffuse=ambient*1.58+solar*(.22+.35*lambert);
+  float weatherSun=fpvCloudDirect(waterPosition);
+  vec3 diffuse=ambient*1.58+solar*weatherSun*(.22+.35*lambert);
   vec3 white=vec3(.96,.98,1.)*sqrt(diffuse);
-  vec3 waterBase=vec3(.16,.28,.31)*sqrt(ambient+solar*.28);
+  vec3 waterBase=vec3(.16,.28,.31)*sqrt(ambient+solar*.28*weatherSun);
   vec3 fluid=sqrt(mix(waterBase*waterBase,reflection*reflection,F*.86));
   float bright=pow(max(0.,dot(n,normalize(view+sunDir))),mix(28.,100.,1.-filament));
-  fluid+=sqrt(solar)*bright*.45;
+  fluid+=sqrt(solar*weatherSun)*bright*.45;
   float foam=clamp(.35+.35*aeration+.18*filament+.26*surge-.36*smoothstep(.67,1.,edge),.20,.98);
   vec3 col=mix(fluid,white*(.66+.20*filament+.14*surge),foam);
   result=vec4(aerial(col,waterPosition-camera),cover);
@@ -1439,7 +1656,18 @@ void main(){
 
 export const shadowVS=precision+grid+`
 void main(){
-  gl_Position=vec4(lightCoords(terrainPoint(shadeCenter.xz)),1.);
+  vec3 p;
+  if(shadeProjection.z>.5){
+    // Independent coarse terrain casters use the same fixed-edge morph as
+    // visible clipmaps, but not the camera-relative procedural detail.
+    vec2 eye=shadeCenter.xz/vertex.z;
+    vec2 cell=floor(eye)+vertex.xy;
+    vec2 dist=abs(cell-eye);
+    float t=smoothstep(.57*vertex.w,vertex.w-2.,max(dist.x,dist.y));
+    vec2 a=cell*vertex.z,b=(cell-mod(cell,2.))*vertex.z;
+    p=mix(vec3(a.x,heightAt(a),a.y),vec3(b.x,heightAt(b),b.y),t);
+  }else p=terrainPoint(shadeCenter.xz);
+  gl_Position=vec4(lightCoords(p),1.);
 }`;
 export const depthFS=`#version 300 es
 precision highp float;
@@ -1508,7 +1736,7 @@ void main(){
  // Leaf card normals approximate rounded canopies, not flat sunny sheets.
  n=normalize(mix(n,vec3(0.,1.,0.),leaf*.25));
  float shade=contact(position),d=length(position-camera),transmission=max(0.,dot(-n,sunDir));
- vec3 lighting=lightmap(position.xz,n,vec2(.84+.22*max(n.y,0.),shade));
+ vec3 lighting=lightmap(position.xz,n,vec2(.84+.22*max(n.y,0.),shade),position.y);
  lighting+=sqrt(max(ambient,vec3(0.)))*leaf*.17+sqrt(max(solar,vec3(0.)))*leaf*transmission*shade*.085;
  vec3 color=tex.rgb*mix(vec3(1.),tint,.60)*(1.0+.12*leaf);
  color*=mix(.64,1.,smoothstep(.13,.82,trunkHeight));

@@ -1,0 +1,645 @@
+=== original-controls
+Original V11 controller/rates/camera, V18 approved throttle arbitration hashes verified
+=== acro-throttle
+Acro launch at 0% on five sites, spring-centre hold, full range, radio absolute, touch latch and keyboard throttle verified using game input arbitration and real flight clock
+=== flight
+Rates, throttle, body axes, inverted thrust, hover and assisted leveling OK
+Identical flight replay at 24–144 FPS, 30/60 pacing and adaptive recovery OK
+40,000 simulated steps across all five launches and both modes, mesh indices OK
+Gamepad, migration, settings and independent slots OK
+Crest clearance OK over 16,000 steps, nearshore and open water
+ASL and AGL over mountain and ocean OK
+=== geometry
+Closed stone shell 86 vertices, 252 paired edges, 168 faces
+Sub-millimetre midpoint error at 24576 height byte transitions
+98568 rock samples stable across tile crossings and map jumps
+All land and ocean ring boundaries coincide
+1764 shared ridge heights preserved on approach, including 736 raised rock samples
+=== shore
+291192 water samples, 179203 in shallow water, 29378 deep troughs, 18679 crests above 2 m. Minimum column 32.11%
+=== forest
+{
+  "trees": 791722,
+  "models": 3,
+  "sourceVertices": 24558,
+  "cases": [
+    {
+      "site": "Snow Summit",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1700,
+      "lod": [
+        0,
+        0,
+        0,
+        1700
+      ]
+    },
+    {
+      "site": "Snow Summit",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 990,
+      "lod": [
+        0,
+        0,
+        0,
+        990
+      ]
+    },
+    {
+      "site": "Snow Summit",
+      "quality": "Performance",
+      "low": true,
+      "count": 500,
+      "lod": [
+        0,
+        0,
+        0,
+        500
+      ]
+    },
+    {
+      "site": "Rock Saddle",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1952,
+      "lod": [
+        0,
+        0,
+        252,
+        1700
+      ]
+    },
+    {
+      "site": "Rock Saddle",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1150,
+      "lod": [
+        0,
+        0,
+        160,
+        990
+      ]
+    },
+    {
+      "site": "Rock Saddle",
+      "quality": "Performance",
+      "low": true,
+      "count": 597,
+      "lod": [
+        0,
+        0,
+        97,
+        500
+      ]
+    },
+    {
+      "site": "Grass Ridge",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2291,
+      "lod": [
+        0,
+        16,
+        575,
+        1700
+      ]
+    },
+    {
+      "site": "Grass Ridge",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1365,
+      "lod": [
+        0,
+        0,
+        375,
+        990
+      ]
+    },
+    {
+      "site": "Grass Ridge",
+      "quality": "Performance",
+      "low": true,
+      "count": 717,
+      "lod": [
+        0,
+        0,
+        217,
+        500
+      ]
+    },
+    {
+      "site": "Cliff Dive",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1799,
+      "lod": [
+        0,
+        45,
+        445,
+        1309
+      ]
+    },
+    {
+      "site": "Cliff Dive",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1299,
+      "lod": [
+        0,
+        31,
+        294,
+        974
+      ]
+    },
+    {
+      "site": "Cliff Dive",
+      "quality": "Performance",
+      "low": true,
+      "count": 715,
+      "lod": [
+        0,
+        15,
+        200,
+        500
+      ]
+    },
+    {
+      "site": "Crescent Bay",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2149,
+      "lod": [
+        0,
+        0,
+        449,
+        1700
+      ]
+    },
+    {
+      "site": "Crescent Bay",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1100,
+      "lod": [
+        0,
+        0,
+        110,
+        990
+      ]
+    },
+    {
+      "site": "Crescent Bay",
+      "quality": "Performance",
+      "low": true,
+      "count": 563,
+      "lod": [
+        0,
+        0,
+        63,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2759,
+      "lod": [
+        14,
+        45,
+        1000,
+        1700
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1651,
+      "lod": [
+        9,
+        32,
+        620,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 880,
+      "lod": [
+        5,
+        15,
+        360,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 2759,
+      "lod": [
+        14,
+        45,
+        1000,
+        1700
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1651,
+      "lod": [
+        9,
+        32,
+        620,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 880,
+      "lod": [
+        5,
+        15,
+        360,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1959,
+      "lod": [
+        0,
+        22,
+        1000,
+        937
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 1610,
+      "lod": [
+        0,
+        0,
+        620,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 860,
+      "lod": [
+        0,
+        0,
+        360,
+        500
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": false,
+      "count": 1713,
+      "lod": [
+        0,
+        0,
+        13,
+        1700
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Adaptive",
+      "low": true,
+      "count": 990,
+      "lod": [
+        0,
+        0,
+        0,
+        990
+      ]
+    },
+    {
+      "site": "woodland",
+      "quality": "Performance",
+      "low": true,
+      "count": 500,
+      "lod": [
+        0,
+        0,
+        0,
+        500
+      ]
+    }
+  ],
+  "medianSelectionMs": 4.7866880000000265,
+  "passed": true
+}
+=== forest-lod
+{
+  "passed": true,
+  "treeRecords": 791722,
+  "movingFrames": 100,
+  "lodChanges": 399,
+  "trackedIntervals": 246751,
+  "discontinuities": 0,
+  "peakLods": [
+    20,
+    60,
+    1065,
+    1886
+  ],
+  "peakTransition": 2371,
+  "capacityDeferred": 1080,
+  "updateMedianMs": 11.955683999999792,
+  "updateP95Ms": 32.72898999999984,
+  "transitionSeconds": 0.52
+}
+=== forest-performance
+{
+  "Adaptive": {
+    "before": null,
+    "after": {
+      "frames": 170,
+      "uploads": 64,
+      "medianAllMs": 0.005588000000216198,
+      "p95AllMs": 12.879998,
+      "medianUpdateMs": 4.4502950000000965,
+      "p95UpdateMs": 16.907599000000005,
+      "uploadBytes": 3301696,
+      "uploadCalls": 612,
+      "peakTrees": 2902,
+      "peakForestTriangles": 113104
+    }
+  },
+  "Performance": {
+    "before": null,
+    "after": {
+      "frames": 170,
+      "uploads": 71,
+      "medianAllMs": 0.0029539999998178246,
+      "p95AllMs": 2.3542079999999714,
+      "medianUpdateMs": 0.7173000000000229,
+      "p95UpdateMs": 3.6792860000000474,
+      "uploadBytes": 1014720,
+      "uploadCalls": 613,
+      "peakTrees": 995,
+      "peakForestTriangles": 42896
+    }
+  }
+}
+=== ocean-swell
+{
+  "checks": 355266,
+  "nearShoreP95Meters": 4.178523696738926,
+  "nearShoreMaxMeters": 8.268774975767569,
+  "deepP95Meters": null,
+  "runupP10Meters": 0.02,
+  "runupP90Meters": 0.4400000000000001,
+  "runupMaxMeters": 0.5400000000000001,
+  "maxFrameHeightChangeMeters": 0.13488579592038213
+}
+=== plunging-waves
+{
+  "tested": 64881,
+  "open": 29591,
+  "detached": 1079,
+  "phaseError": 1.7110808325782045e-9,
+  "rootError": 0,
+  "minimumOpenAirGap": 0.35030187798189405,
+  "minimumTerrainClearance": 2.651825706770276,
+  "phaseChecks": 31657,
+  "curveChecks": 5918,
+  "crossings": 0,
+  "maxEndpoint": 0,
+  "integratedOpen": 5918
+}
+{"lipParticleLaunchChecks":67648,"accepted":66257,"rejected":1391,"minimumAcceptedClearance":0.0005681728679525211}
+candidate {
+  st: {
+    x: 28029.04749917528,
+    z: 7946,
+    h: 5.73886522990293,
+    rootHeight: 3.827437054921859,
+    radius: 3.55,
+    active: 0.9104376212412704,
+    age: 0.8488443622671816,
+    depth: 4.461302031788421,
+    id: 2,
+    t: 4.5
+  },
+  tip: [ 28019.3925008271, 2.5121577806603668, 7946 ],
+  airGap: 2.7782996834475018,
+  overhang: 1.902751060351875
+}
+reachable peel end camera [
+  {
+    score: 5.113831846645614,
+    st: {
+      x: 28032.87325575097,
+      z: 7955,
+      h: 5.734834918468264,
+      rootHeight: 3.4735700558004017,
+      radius: 3.55,
+      active: 0.9966337574870257,
+      age: 0.8387489979853988,
+      depth: 4.512911817768838,
+      id: 2,
+      t: 4.5
+    },
+    pose: {
+      x: 28014.06359762425,
+      z: 7970,
+      agl: 1.9,
+      yaw: 30.96375653207352,
+      pitch: 4.107992132686826
+    }
+  },
+  {
+    score: 4.723759320003497,
+    st: {
+      x: 28037.985207552374,
+      z: 7964,
+      h: 5.702385101830893,
+      rootHeight: 3.7405850803396477,
+      radius: 3.55,
+      active: 0.996114411133281,
+      age: 0.8075597060584999,
+      depth: 4.665433962697847,
+      id: 2,
+      t: 4.5
+    },
+    pose: {
+      x: 28019.400066221737,
+      z: 7979,
+      agl: 1.9,
+      yaw: 30.96375653207352,
+      pitch: 3.3194932561541526
+    }
+  },
+  {
+    score: 3.8851617142641603,
+    st: {
+      x: 27969.113894624705,
+      z: 7505,
+      h: 5.754446074935647,
+      rootHeight: 4.183903656642423,
+      radius: 3.55,
+      active: 0.9464014616641213,
+      age: 0.8662764253099322,
+      depth: 4.369020460048958,
+      id: 2,
+      t: 4.5
+    },
+    pose: {
+      x: 27951.147087586385,
+      z: 7520,
+      agl: 1.9,
+      yaw: 30.96375653207352,
+      pitch: 3.5737725407032275
+    }
+  },
+  {
+    score: 3.2574514590560857,
+    st: {
+      x: 28004.07172167325,
+      z: 7874,
+      h: 5.736779439101788,
+      rootHeight: 1.8666218009522002,
+      radius: 3.55,
+      active: 0.9324866377256934,
+      age: 0.9140298363427568,
+      depth: 4.08781593791133,
+      id: 2,
+      t: 4.5
+    },
+    pose: {
+      x: 27985.894897375103,
+      z: 7859,
+      agl: 2.682331288652722,
+      yaw: 149.03624346792648,
+      pitch: -0.5641888774452611
+    }
+  }
+]
+above-bore camera candidates [
+  {
+    x: 28019.517785211174,
+    z: 7943,
+    y: 1.7047530304405232,
+    yaw: 180,
+    pitch: 2,
+    st: {
+      x: 28028.251110394536,
+      z: 7943,
+      h: 5.779524170610332,
+      rootHeight: 3.803821496141384,
+      radius: 3.55,
+      active: 0.9438633694479043,
+      age: 0.8463776181087962,
+      depth: 4.474027732991857,
+      id: 2,
+      t: 4.5
+    },
+    tip: [ 28019.267785211174, 2.181512907762569, 7943 ],
+    floor: 1.2047530304405232,
+    collision: 5.703401803488732
+  },
+  {
+    x: 28020.3925008271,
+    z: 7946,
+    y: 1.8191710863325286,
+    yaw: 180,
+    pitch: 2,
+    st: {
+      x: 28029.04749917528,
+      z: 7946,
+      h: 5.73886522990293,
+      rootHeight: 3.827437054921859,
+      radius: 3.55,
+      active: 0.9104376212412704,
+      age: 0.8488443622671816,
+      depth: 4.461302031788421,
+      id: 2,
+      t: 4.5
+    },
+    tip: [ 28019.3925008271, 2.5121577806603668, 7946 ],
+    floor: 1.3191710863325286,
+    collision: 5.852770271167911
+  },
+  {
+    x: 28022.699844567862,
+    z: 7952,
+    y: 1.8006854174580864,
+    yaw: 180,
+    pitch: 2,
+    st: {
+      x: 28031.361881339588,
+      z: 7952,
+      h: 5.7232929949833835,
+      rootHeight: 3.5569451049705707,
+      radius: 3.55,
+      active: 0.974536924494283,
+      age: 0.845029393477524,
+      depth: 4.480950917057584,
+      id: 2,
+      t: 4.5
+    },
+    tip: [ 28022.04984456786, 2.2146589188108896, 7952 ],
+    floor: 1.3006854174580864,
+    collision: 5.965289095512601
+  }
+]
+=== fall-hydraulics
+fall 0: head 1406.5 m → basin 1247.09375 m, time 19.902 s, minimum drop 0.0313 m, minimum travel step 0.0430 s, max pulse phase error 3.907985131383846e-15
+fall 1: head 888.59375 m → basin 722.84375 m, time 17.928 s, minimum drop 0.0313 m, minimum travel step 0.0352 s, max pulse phase error 7.815970262767691e-15
+fall 2: head 818.59375 m → basin 705.65625 m, time 10.428 s, minimum drop 0.0313 m, minimum travel step 0.0166 s, max pulse phase error 3.907985131383846e-15
+fall 3: head 137.65625 m → basin 67.375 m, time 14.175 s, minimum drop 0.0313 m, minimum travel step 0.0322 s, max pulse phase error 3.907985131383846e-15
+223072 monotone baked/LOD intervals, 69300 moving-marker samples at uptimes 0–24 h; maximum phase error 7.815970262767691e-15
+=== sky
+481 finite coherent sky/daylight states
+=== throttle-gauge
+Throttle gauge: seven actual in-game values passed, no repeated writes, noninteractive touch-safe position
+=== graphics-foundation
+✔ exact native desktop tiers, separate Adaptive scene size, phone caps (2.224115ms)
+✔ real capability max sizes and separate visual preferences (0.431297ms)
+✔ CPU/presentation stalls never silently drop render scale (0.956342ms)
+✔ confirmed GPU pressure reduces scene scale; governor supports 30fps target (0.874962ms)
+✔ no-timer downscale trial rolls back if it does not improve actual frame interval (0.799471ms)
+✔ no lost or blocked timer reads and asynchronous result gating (0.759953ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13.674684
+=== grass-scatter-v21
+{"unchangedTerrainAndControllerSource":true,"unchangedStoneGeometry":true,"zeroNewTextureOrDraw":true,"budgets":[{"side":32,"instances":1024,"blades":2048,"triangles":6144},{"side":40,"instances":1600,"blades":3200,"triangles":9600},{"side":50,"instances":2500,"blades":5000,"triangles":15000}],"maxBladeHeightMetres":0.43,"referenceOriginalHighTriangles":10000}
+land OK
+sea OK
+post OK
+sky OK
+scatter OK
+shadow OK
+spray OK
+falls OK
+forest OK
+forestShadow OK

@@ -250,3 +250,14 @@ h3{margin:0}
 
 #hud:has(#touch:not([hidden])) .throttleGaugeHead>span{font-size:9px}
 @media(max-width:520px){#throttleGauge{right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:124px}}
+
+/* Camera-appearance layer: HUD remains unwarped and disconnected from post. */
+
+#cameraLookHint{font-size:12px;line-height:1.4;margin:-4px 0 7px;color:#b7c9d3}
+#cameraCleanRow[hidden]{display:none!important}
+#hud.cameraAnalogLook #instruments{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-weight:700;color:#f1f6e4;background:#06111b92;border:1px solid #c2d2c05c;border-radius:0;padding:7px 10px;letter-spacing:.045em;line-height:1.5;text-shadow:1px 1px #000}
+#hud.cameraAnalogLook #instruments::before{content:"ANALOG VIEW · SIM";display:block;font-size:10px;margin-bottom:4px;color:#d3e5bf}
+#hud.cameraAnalogLook #readout{display:flex;flex-direction:column;font-variant-numeric:tabular-nums;gap:0}
+#hud.cameraAnalogLook #fps{color:#e5eddb}
+#hud.cameraCleanLook #instruments,#hud.cameraCleanLook #throttleGauge{display:none!important}
+@media(max-width:520px){#hud.cameraAnalogLook #instruments{padding:5px 6px;letter-spacing:.015em;max-width:63vw}}
